@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
+import { PasswordInput } from "@/components/password-input";
 import { Button, Card, Input, Label } from "@/components/ui";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -32,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
           <div>
             <Label htmlFor="password">Password</Label>
-            <Input id="password" name="password" type="password" required autoComplete="current-password" />
+            <PasswordInput id="password" name="password" required autoComplete="current-password" />
           </div>
           {error && <p className="text-sm text-red-600">Wrong email or password.</p>}
           <Button className="w-full">Sign in</Button>

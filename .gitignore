@@ -8,3 +8,6 @@ next-env.d.ts
 
 # local Claude Code data
 .claude/
+
+# real people list (names, work emails, Zoho tags)
+*.local.json

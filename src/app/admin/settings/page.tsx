@@ -49,7 +49,7 @@ export default async function SettingsPage() {
             </tbody>
           </table>
           <form action={addAlias} className="flex flex-wrap items-end gap-2">
-            <Input name="zohoName" placeholder="e.g. B2B | JOANNA" className="w-72" required />
+            <Input name="zohoName" placeholder="e.g. B2B | NEW REP" className="w-72" required />
             <Select name="userId" className="w-48" required defaultValue="">
               <option value="" disabled>Rep…</option>
               {reps.map((r) => <option key={r.id} value={r.id}>{r.shortName}</option>)}

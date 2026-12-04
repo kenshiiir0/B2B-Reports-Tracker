@@ -12,15 +12,13 @@ Next.js 16 + Neon Postgres + Drizzle + Auth.js. It replaces the B2B SALES TRACKE
 3. Create the tables and seed the data:
    ```bash
    npm run db:push        # creates all tables in Neon
-   npm run db:seed:demo   # 10 accounts + aliases + fake invoices/calls/targets for this and last month
+   npm run db:seed:demo   # team accounts + aliases + fake invoices/calls/targets for this and last month
    npm run dev            # http://localhost:3000
    ```
-4. Sign in with `<name>@b2b.local` and the `SEED_PASSWORD`, which defaults to `ChangeMe123!`.
-   - Reps: `fritzie@`, `pillow@`, `lonie@`, `flori@`, `khayzee@`, `joanna@`, `faith@`
-   - HR: `hr@b2b.local`
-   - Admins: `subir@b2b.local`, `jessa@b2b.local`
-
-   The emails are placeholders. Change them in `scripts/seed.ts` before you seed real accounts.
+4. Sign in with an email from `scripts/people.local.json` and the `SEED_PASSWORD` from `.env.local`.
+   - The real team list (names, work emails, Zoho tags) is kept **only on your computer** in `scripts/people.local.json`. Git ignores it, the same as `.env.local`.
+   - On a new computer, copy `scripts/people.example.json` to `scripts/people.local.json` and fill it in. If the file is missing, the seed uses placeholder accounts.
+   - `npm run db:seed -- --reset-passwords` sets every account's password to `SEED_PASSWORD`.
 
 `npm run db:seed` without `:demo` creates only the accounts and aliases. Demo rows use `DEMO-` ids and are replaced each time you re-run the script.
 
@@ -28,7 +26,8 @@ Next.js 16 + Neon Postgres + Drizzle + Auth.js. It replaces the B2B SALES TRACKE
 
 | What | File |
 |---|---|
-| Business rules: statuses, channel, packaging, aliases, New Brands, stretch factor | `src/lib/config.ts` |
+| Business rules: statuses, channel, packaging, New Brands, stretch factor | `src/lib/config.ts` |
+| Team accounts and Zoho sales-person tags (not in git) | `scripts/people.local.json` |
 | Week buckets (W1 = days 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–end) | `src/lib/period.ts` |
 | Tracker calculations: Values, TLB, Billing Eff., Calls, New Brands | `src/lib/metrics.ts` |
 | Zoho API client / sync engine | `src/lib/zoho.ts`, `src/lib/sync.ts` |

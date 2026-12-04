@@ -16,17 +16,6 @@ export const SALESPERSON_PREFIX = "B2B |";
 /** Line items to drop so product counts stay accurate. */
 export const EXCLUDED_ITEM_PREFIXES = ["Packaging :"];
 
-/** Zoho "Sales Person" -> short name of the app user (seeded into user_aliases). */
-export const DEFAULT_ALIASES: Record<string, string> = {
-  "B2B | Fritzie Rosann Mier": "Fritzie",
-  "B2B | Pillow": "Pillow",
-  "B2B | LONIE": "Lonie",
-  "B2B | FLOREMEL TAN MEDINA": "Flori",
-  "B2B | KHAYZEE": "Khayzee",
-  "B2B | FAITH": "Faith",
-  // Joanna: add in Admin > Aliases once her Zoho tag appears.
-};
-
 /** New Brands matrix. Matching is case-insensitive "item name contains". */
 export const NEW_BRANDS = [
   "PazoGet", "IohexiGet", "MethoGet", "MyxiGet", "CefazoGet", "VancoGet", "Sevelamer", "Beltro",

@@ -1,5 +1,6 @@
 /**
- * npm run db:seed        -> 10 accounts + Zoho aliases
+ * npm run db:seed        -> accounts + Zoho aliases from scripts/people.local.json
+ * npm run db:seed -- --reset-passwords -> also set every account's password to SEED_PASSWORD
  * npm run db:seed:demo   -> also fake customers, invoices, calls, targets for this month and last month
  *
  * Safe to re-run: users/aliases are upserted; demo rows use ids starting with "DEMO-" and are replaced.
@@ -8,52 +9,55 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import bcrypt from "bcryptjs";
-import { like, sql } from "drizzle-orm";
+import { eq, inArray, like, sql } from "drizzle-orm";
 import { db, s } from "../src/db";
-import { DEFAULT_ALIASES, NEW_BRANDS, UNSUCCESSFUL_OUTCOMES } from "../src/lib/config";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { NEW_BRANDS, UNSUCCESSFUL_OUTCOMES } from "../src/lib/config";
 import { monthRange, nowInManila, pad, quarterOf, weekBucketForDay } from "../src/lib/period";
 import { callOutcomes } from "../src/db/schema";
 
-// Placeholder emails — change them in Admin > Users or here before seeding production.
-const PEOPLE = [
-  { shortName: "Fritzie", fullName: "Fritzie Rosann Mier", role: "rep", zoho: "B2B | Fritzie Rosann Mier" },
-  { shortName: "Pillow", fullName: "Pillow", role: "rep", zoho: "B2B | Pillow" },
-  { shortName: "Lonie", fullName: "Lonie", role: "rep", zoho: "B2B | LONIE" },
-  { shortName: "Flori", fullName: "Floremel Tan Medina", role: "rep", zoho: "B2B | FLOREMEL TAN MEDINA" },
-  { shortName: "Khayzee", fullName: "Khayzee", role: "rep", zoho: "B2B | KHAYZEE" },
-  { shortName: "Joanna", fullName: "Joanna", role: "rep", zoho: null },
-  { shortName: "Faith", fullName: "Faith", role: "rep", zoho: "B2B | FAITH" },
-  { shortName: "HR", fullName: "HR Account", role: "hr", zoho: null },
-  { shortName: "Subir", fullName: "Subir", role: "admin", zoho: null },
-  { shortName: "Jessa", fullName: "Jessa", role: "admin", zoho: null },
-] as const;
-
-const emailFor = (short: string) => `${short.toLowerCase()}@b2b.local`;
+// The people list lives in scripts/people.local.json (real team, ignored by git).
+// Without it, scripts/people.example.json (placeholders) is used.
+// shortName = the name the team uses; fullName = HR file name; zoho = exact Zoho Books "Sales Person" value;
+// was = the account's previous email, so re-seeding renames the account instead of creating a duplicate.
+type Person = {
+  shortName: string; fullName: string; role: "rep" | "hr" | "admin"; zoho: string | null; email: string; was?: string;
+};
+const peopleFile = existsSync(join(__dirname, "people.local.json")) ? "people.local.json" : "people.example.json";
+const PEOPLE: Person[] = JSON.parse(readFileSync(join(__dirname, peopleFile), "utf8")).people;
 
 async function main() {
   const d = db();
   const password = process.env.SEED_PASSWORD || "ChangeMe123!";
   const hash = await bcrypt.hash(password, 10);
+  // Existing accounts keep their password unless --reset-passwords is given.
+  const resetPasswords = process.argv.includes("--reset-passwords");
 
   for (const p of PEOPLE) {
-    await d.insert(s.users).values({
-      fullName: p.fullName, shortName: p.shortName, email: emailFor(p.shortName),
-      passwordHash: hash, role: p.role, zohoSalespersonName: p.zoho,
-    }).onConflictDoUpdate({
-      target: s.users.email,
-      set: { fullName: p.fullName, shortName: p.shortName, role: p.role, zohoSalespersonName: p.zoho },
-    });
+    const fields = { fullName: p.fullName, shortName: p.shortName, email: p.email, role: p.role, zohoSalespersonName: p.zoho };
+    const [existing] = await d.select({ id: s.users.id }).from(s.users)
+      .where(inArray(s.users.email, [p.email, ...(p.was ? [p.was] : [])])).limit(1);
+    if (existing) {
+      await d.update(s.users)
+        .set({ ...fields, ...(resetPasswords ? { passwordHash: hash } : {}) })
+        .where(eq(s.users.id, existing.id));
+    } else {
+      await d.insert(s.users).values({ ...fields, passwordHash: hash });
+    }
   }
   const users = await d.select().from(s.users);
   const byShort = new Map(users.map((u) => [u.shortName, u]));
 
-  for (const [zohoName, short] of Object.entries(DEFAULT_ALIASES)) {
-    const u = byShort.get(short);
+  // Zoho "Sales Person" -> rep mapping (more can be added later in Admin > Settings)
+  const withZoho = PEOPLE.filter((p) => p.zoho);
+  for (const p of withZoho) {
+    const u = byShort.get(p.shortName);
     if (!u) continue;
-    await d.insert(s.userAliases).values({ zohoName, userId: u.id })
+    await d.insert(s.userAliases).values({ zohoName: p.zoho!, userId: u.id })
       .onConflictDoUpdate({ target: s.userAliases.zohoName, set: { userId: u.id } });
   }
-  console.log(`Seeded ${PEOPLE.length} users (password: ${password}) and ${Object.keys(DEFAULT_ALIASES).length} aliases.`);
+  console.log(`Seeded ${PEOPLE.length} users from ${peopleFile}${resetPasswords ? " (passwords reset)" : ""} and ${withZoho.length} Zoho aliases.`);
 
   if (process.argv.includes("--demo")) await seedDemo(byShort);
 }
@@ -61,7 +65,7 @@ async function main() {
 async function seedDemo(byShort: Map<string, typeof s.users.$inferSelect>) {
   const d = db();
   const reps = [...byShort.values()].filter((u) => u.role === "rep");
-  const admin = byShort.get("Subir")!;
+  const admin = [...byShort.values()].find((u) => u.role === "admin")!;
 
   // wipe previous demo data
   await d.delete(s.invoices).where(like(s.invoices.invoiceId, "DEMO-%"));
@@ -113,7 +117,7 @@ async function seedDemo(byShort: Map<string, typeof s.users.$inferSelect>) {
       }
 
       // invoices
-      const nInv = rep.shortName === "Joanna" ? 0 : 10 + Math.floor(rand() * 14);
+      const nInv = 10 + Math.floor(rand() * 14);
       for (let k = 0; k < nInv; k++) {
         const dayN = 1 + Math.floor(rand() * Math.min(per.maxDay, lastDay));
         const date = `${per.year}-${pad(per.month)}-${pad(dayN)}`;

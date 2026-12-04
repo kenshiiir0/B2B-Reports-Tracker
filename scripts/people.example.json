@@ -1,0 +1,10 @@
+{
+  "_note": "Placeholder accounts. Copy to people.local.json (ignored by git) and fill in the real team. 'zoho' = the exact Zoho Books Sales Person value; null if none yet.",
+  "people": [
+    { "shortName": "Rep A", "fullName": "Sample Rep A", "role": "rep", "zoho": "B2B | REP A", "email": "rep.a@example.com" },
+    { "shortName": "Rep B", "fullName": "Sample Rep B", "role": "rep", "zoho": "B2B | REP B", "email": "rep.b@example.com" },
+    { "shortName": "Rep C", "fullName": "Sample Rep C", "role": "rep", "zoho": null, "email": "rep.c@example.com" },
+    { "shortName": "HR", "fullName": "Sample HR", "role": "hr", "zoho": null, "email": "hr@example.com" },
+    { "shortName": "Admin", "fullName": "Sample Admin", "role": "admin", "zoho": null, "email": "admin@example.com" }
+  ]
+}

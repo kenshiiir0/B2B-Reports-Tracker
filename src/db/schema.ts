@@ -10,7 +10,7 @@ export const weekEnum = pgEnum("week_bucket", ["W1", "W2", "W3", "W4"]);
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   fullName: text("full_name").notNull(),
-  shortName: text("short_name").notNull(), // e.g. "Fritzie" — used as column header on the team views
+  shortName: text("short_name").notNull(), // nickname — used as column header on the team views
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: roleEnum("role").notNull().default("rep"),
