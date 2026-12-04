@@ -1,0 +1,220 @@
+import { eq, inArray, sql } from "drizzle-orm";
+import { db, s } from "@/db";
+import {
+  DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
+} from "./config";
+import { weekBucketForDate } from "./period";
+import { getInvoice, listInvoices, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
+
+export type SyncResult = {
+  syncLogId: number;
+  fetched: number;
+  upserted: number;
+  unchanged: number;
+  skipped: number;
+  removed: number;
+  unmapped: string[];
+};
+
+const channelField = () => process.env.ZOHO_CHANNEL_FIELD || "cf_channel";
+
+/** Channel from the list row (cf_* key) — undefined if the list doesn't carry it. */
+function listChannel(inv: ZohoInvoiceSummary): string | undefined {
+  const v = inv[channelField()] ?? inv[`${channelField()}_unformatted`];
+  return typeof v === "string" && v ? v.trim().toUpperCase() : undefined;
+}
+
+function detailChannel(inv: ZohoInvoiceDetail): string | undefined {
+  const cf = inv.custom_fields?.find(
+    (f) => f.api_name === channelField() || f.label?.trim().toUpperCase() === "CHANNEL",
+  );
+  return typeof cf?.value === "string" ? cf.value.trim().toUpperCase() : listChannel(inv);
+}
+
+const isB2BSalesperson = (name?: string) =>
+  !!name && name.trim().toUpperCase().startsWith(SALESPERSON_PREFIX.toUpperCase());
+
+/** Row-level rule from the list call (cheap, before fetching details). */
+function keepFromSummary(inv: ZohoInvoiceSummary) {
+  if (DROP_STATUSES.includes(inv.status?.toLowerCase())) return false;
+  const ch = listChannel(inv);
+  if (ch) return ch === KEEP_CHANNEL;
+  return isB2BSalesperson(inv.salesperson_name);
+}
+
+function keepLine(li: { name: string; item_total: number }) {
+  if (!li.item_total || Number(li.item_total) === 0) return false;
+  return !EXCLUDED_ITEM_PREFIXES.some((p) => li.name?.trim().toLowerCase().startsWith(p.toLowerCase()));
+}
+
+export function brandFor(itemName: string): string | null {
+  const n = itemName.toLowerCase();
+  return NEW_BRANDS.find((b) => n.includes(b.toLowerCase())) ?? null;
+}
+
+async function aliasMap() {
+  const rows = await db().select().from(s.userAliases);
+  return new Map(rows.map((r) => [r.zohoName.trim().toLowerCase(), r.userId]));
+}
+
+/** Run a few promises at a time to stay under Zoho's rate limit. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>) {
+  const results: R[] = [];
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (i < items.length) {
+        const idx = i++;
+        results[idx] = await fn(items[idx]);
+      }
+    }),
+  );
+  return results;
+}
+
+/**
+ * Pull invoices dated in [start, end] from Zoho Books, apply the B2B cleanup rules and upsert into Neon.
+ * Invoices whose last_modified_time hasn't changed are not re-fetched (incremental).
+ */
+export async function syncZohoInvoices(opts: {
+  start: string;
+  end: string;
+  triggeredBy: number | null;
+  mode: "manual" | "auto" | "cli";
+}): Promise<SyncResult> {
+  const d = db();
+  const [log] = await d
+    .insert(s.syncLogs)
+    .values({ triggeredBy: opts.triggeredBy, mode: opts.mode, rangeStart: opts.start, rangeEnd: opts.end, status: "running" })
+    .returning({ id: s.syncLogs.id });
+
+  try {
+    const aliases = await aliasMap();
+    const summaries = await listInvoices(opts.start, opts.end);
+
+    const candidates = summaries.filter(keepFromSummary);
+    const droppedIds = summaries.filter((i) => !keepFromSummary(i)).map((i) => i.invoice_id);
+
+    // Incremental: compare last_modified_time with what we already have.
+    const existing = candidates.length
+      ? await d
+          .select({ id: s.invoices.invoiceId, lm: s.invoices.lastModifiedTime })
+          .from(s.invoices)
+          .where(inArray(s.invoices.invoiceId, candidates.map((c) => c.invoice_id)))
+      : [];
+    const known = new Map(existing.map((e) => [e.id, e.lm?.getTime()]));
+    const changed = candidates.filter(
+      (c) => known.get(c.invoice_id) !== new Date(c.last_modified_time).getTime(),
+    );
+
+    const unmapped = new Set<string>();
+    let upserted = 0;
+    const lateDrops: string[] = [];
+
+    await mapLimit(changed, 4, async (summary) => {
+      const inv = await getInvoice(summary.invoice_id);
+      const ch = detailChannel(inv);
+      if (ch ? ch !== KEEP_CHANNEL : !isB2BSalesperson(inv.salesperson_name)) {
+        lateDrops.push(inv.invoice_id);
+        return;
+      }
+      const sp = inv.salesperson_name?.trim() ?? "";
+      const userId = aliases.get(sp.toLowerCase()) ?? null;
+      if (!userId && sp) unmapped.add(sp);
+
+      const lines = inv.line_items.filter(keepLine);
+
+      await d
+        .insert(s.customers)
+        .values({ customerId: inv.customer_id, customerName: inv.customer_name, city: inv.billing_address?.city || null })
+        .onConflictDoUpdate({
+          target: s.customers.customerId,
+          set: { customerName: inv.customer_name, city: inv.billing_address?.city || null },
+        });
+
+      const header = {
+        invoiceNumber: inv.invoice_number,
+        invoiceDate: inv.date,
+        weekBucket: weekBucketForDate(inv.date),
+        status: inv.status,
+        customerId: inv.customer_id,
+        customerName: inv.customer_name,
+        userId,
+        salespersonRaw: sp || null,
+        subtotal: String(inv.sub_total ?? 0),
+        total: String(inv.total ?? 0),
+        balance: String(inv.balance ?? 0),
+        lastModifiedTime: new Date(inv.last_modified_time),
+      };
+
+      // neon-http has no interactive transactions; batch runs these atomically in one request.
+      await d.batch([
+        d.insert(s.invoices).values({ invoiceId: inv.invoice_id, ...header })
+          .onConflictDoUpdate({ target: s.invoices.invoiceId, set: header }),
+        d.delete(s.invoiceItems).where(eq(s.invoiceItems.invoiceId, inv.invoice_id)),
+        ...(lines.length
+          ? [d.insert(s.invoiceItems).values(lines.map((li) => ({
+              invoiceId: inv.invoice_id,
+              productId: li.item_id ?? null,
+              sku: li.sku || null,
+              itemName: li.name,
+              brand: brandFor(li.name),
+              quantity: String(li.quantity ?? 0),
+              itemPrice: String(li.rate ?? 0),
+              itemTotal: String(li.item_total ?? 0),
+            })))]
+          : []),
+      ]);
+      upserted++;
+    });
+
+    // An invoice that was B2B/active before but is now void/draft/other channel must disappear.
+    const toRemove = [...droppedIds, ...lateDrops];
+    let removed = 0;
+    if (toRemove.length) {
+      const del = await d.delete(s.invoices).where(inArray(s.invoices.invoiceId, toRemove)).returning({ id: s.invoices.invoiceId });
+      removed = del.length;
+    }
+
+    const result: SyncResult = {
+      syncLogId: log.id,
+      fetched: summaries.length,
+      upserted,
+      unchanged: candidates.length - changed.length,
+      skipped: summaries.length - candidates.length + lateDrops.length,
+      removed,
+      unmapped: [...unmapped],
+    };
+    await d.update(s.syncLogs).set({
+      status: "success",
+      invoicesFetched: result.fetched,
+      invoicesUpserted: result.upserted,
+      invoicesSkipped: result.skipped,
+      unmappedSalespeople: result.unmapped,
+    }).where(eq(s.syncLogs.id, log.id));
+    return result;
+  } catch (e) {
+    await d.update(s.syncLogs)
+      .set({ status: "error", errorMessage: e instanceof Error ? e.message : String(e) })
+      .where(eq(s.syncLogs.id, log.id));
+    throw e;
+  }
+}
+
+/** After a new alias is added, attach previously unmapped invoices to the rep. */
+export async function reassignByAlias(zohoName: string, userId: number) {
+  await db()
+    .update(s.invoices)
+    .set({ userId })
+    .where(sql`lower(trim(${s.invoices.salespersonRaw})) = lower(trim(${zohoName}))`);
+}
+
+export async function lastSuccessfulSync() {
+  const [row] = await db()
+    .select()
+    .from(s.syncLogs)
+    .where(eq(s.syncLogs.status, "success"))
+    .orderBy(sql`${s.syncLogs.syncedAt} desc`)
+    .limit(1);
+  return row ?? null;
+}

@@ -1,0 +1,43 @@
+import { redirect } from "next/navigation";
+import { AuthError } from "next-auth";
+import { signIn } from "@/auth";
+import { Button, Card, Input, Label } from "@/components/ui";
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+
+  async function login(formData: FormData) {
+    "use server";
+    try {
+      await signIn("credentials", {
+        email: formData.get("email"),
+        password: formData.get("password"),
+        redirectTo: "/",
+      });
+    } catch (e) {
+      if (e instanceof AuthError) redirect("/login?error=1");
+      throw e; // NEXT_REDIRECT on success
+    }
+  }
+
+  return (
+    <div className="mx-auto mt-16 max-w-sm">
+      <Card className="p-6">
+        <h1 className="text-xl font-semibold">Sign in</h1>
+        <p className="mb-6 mt-1 text-sm text-slate-500">B2B Sales Tracker</p>
+        <form action={login} className="space-y-4">
+          <div>
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" name="email" type="email" required autoComplete="username" />
+          </div>
+          <div>
+            <Label htmlFor="password">Password</Label>
+            <Input id="password" name="password" type="password" required autoComplete="current-password" />
+          </div>
+          {error && <p className="text-sm text-red-600">Wrong email or password.</p>}
+          <Button className="w-full">Sign in</Button>
+        </form>
+      </Card>
+    </div>
+  );
+}

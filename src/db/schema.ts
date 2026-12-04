@@ -1,0 +1,138 @@
+import {
+  pgTable, pgEnum, serial, text, integer, boolean, numeric, timestamp, date, jsonb,
+  uniqueIndex, index,
+} from "drizzle-orm/pg-core";
+
+export const roleEnum = pgEnum("role", ["rep", "hr", "admin"]);
+export const weekEnum = pgEnum("week_bucket", ["W1", "W2", "W3", "W4"]);
+
+// ---------- users ----------
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  shortName: text("short_name").notNull(), // e.g. "Fritzie" — used as column header on the team views
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: roleEnum("role").notNull().default("rep"),
+  zohoSalespersonName: text("zoho_salesperson_name"), // primary Zoho tag (informational; mapping lives in user_aliases)
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Zoho "Sales Person" string -> app user. Several aliases may point to one user.
+export const userAliases = pgTable("user_aliases", {
+  id: serial("id").primaryKey(),
+  zohoName: text("zoho_name").notNull().unique(), // stored exactly as Zoho sends it, matched case-insensitively
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+});
+
+// ---------- targets (one row per rep per month; quarter is derived for reporting) ----------
+export const targets = pgTable("targets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  quarter: integer("quarter").notNull(),
+  month: integer("month").notNull(), // 1-12
+  valuesTarget: numeric("values_target", { precision: 14, scale: 2 }).notNull().default("0"),
+  tlbTarget: integer("tlb_target").notNull().default(0),
+  billingEffTarget: integer("billing_eff_target").notNull().default(0),
+  callsTarget: integer("calls_target").notNull().default(0),
+  newBrandsTargets: jsonb("new_brands_targets").$type<Record<string, number>>().notNull().default({}),
+  updatedBy: integer("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("targets_user_period").on(t.userId, t.year, t.month)]);
+
+// Weekly commitments (CMT) typed in by reps
+export const commitments = pgTable("commitments", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  year: integer("year").notNull(),
+  month: integer("month").notNull(),
+  weekBucket: weekEnum("week_bucket").notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull().default("0"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("commitments_user_week").on(t.userId, t.year, t.month, t.weekBucket)]);
+
+// ---------- Zoho mirror ----------
+export const customers = pgTable("customers", {
+  customerId: text("customer_id").primaryKey(), // Zoho contact_id
+  customerName: text("customer_name").notNull(),
+  city: text("city"),
+  assignedUserId: integer("assigned_user_id").references(() => users.id, { onDelete: "set null" }),
+});
+
+export const invoices = pgTable("invoices", {
+  invoiceId: text("invoice_id").primaryKey(), // Zoho invoice_id
+  invoiceNumber: text("invoice_number").notNull(),
+  invoiceDate: date("invoice_date").notNull(),
+  weekBucket: weekEnum("week_bucket").notNull(),
+  status: text("status").notNull(),
+  customerId: text("customer_id").references(() => customers.customerId),
+  customerName: text("customer_name").notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  salespersonRaw: text("salesperson_raw"), // kept so unmapped invoices can be re-assigned later
+  subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull().default("0"),
+  total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+  balance: numeric("balance", { precision: 14, scale: 2 }).notNull().default("0"),
+  lastModifiedTime: timestamp("last_modified_time", { withTimezone: true }),
+}, (t) => [
+  index("invoices_date_idx").on(t.invoiceDate),
+  index("invoices_user_idx").on(t.userId),
+]);
+
+export const invoiceItems = pgTable("invoice_items", {
+  id: serial("id").primaryKey(),
+  invoiceId: text("invoice_id").notNull().references(() => invoices.invoiceId, { onDelete: "cascade" }),
+  productId: text("product_id"),
+  sku: text("sku"),
+  itemName: text("item_name").notNull(),
+  brand: text("brand"),
+  quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull().default("0"),
+  itemPrice: numeric("item_price", { precision: 14, scale: 2 }).notNull().default("0"),
+  itemTotal: numeric("item_total", { precision: 14, scale: 2 }).notNull().default("0"),
+}, (t) => [index("invoice_items_invoice_idx").on(t.invoiceId)]);
+
+// ---------- call logger ----------
+export const callOutcomes = [
+  "Connected / Discussed Portfolio",
+  "PO Placed",
+  "Follow-up Requested",
+  "Line Busy / Unattended",
+] as const;
+
+export const callLogs = pgTable("call_logs", {
+  id: serial("id").primaryKey(),
+  loggedAt: timestamp("logged_at", { withTimezone: true }).notNull().defaultNow(),
+  weekBucket: weekEnum("week_bucket").notNull(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  customerId: text("customer_id").references(() => customers.customerId, { onDelete: "set null" }),
+  hospitalName: text("hospital_name").notNull(),
+  outcome: text("outcome").notNull(),
+  remarks: text("remarks"),
+}, (t) => [index("call_logs_user_idx").on(t.userId, t.loggedAt)]);
+
+// ---------- sync audit ----------
+export const syncLogs = pgTable("sync_logs", {
+  id: serial("id").primaryKey(),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  triggeredBy: integer("triggered_by").references(() => users.id, { onDelete: "set null" }),
+  mode: text("mode").notNull().default("manual"), // manual | auto
+  rangeStart: date("range_start"),
+  rangeEnd: date("range_end"),
+  invoicesFetched: integer("invoices_fetched").notNull().default(0),
+  invoicesUpserted: integer("invoices_upserted").notNull().default(0),
+  invoicesSkipped: integer("invoices_skipped").notNull().default(0),
+  unmappedSalespeople: jsonb("unmapped_salespeople").$type<string[]>().notNull().default([]),
+  status: text("status").notNull(), // running | success | error
+  errorMessage: text("error_message"),
+});
+
+// ---------- small admin-controlled settings ----------
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});
+
+export type User = typeof users.$inferSelect;
+export type Role = (typeof roleEnum.enumValues)[number];
+export type WeekBucket = (typeof weekEnum.enumValues)[number];

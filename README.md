@@ -1,0 +1,69 @@
+# B2B Sales Tracker (prototype)
+
+Next.js 16 + Neon Postgres + Drizzle + Auth.js. It replaces the B2B SALES TRACKER Excel file and the Sales Google Form.
+
+## Run it locally
+
+1. Create a free Neon project and copy the **pooled** connection string.
+2. Fill in `.env.local`. It was copied from `.env.example`:
+   - `DATABASE_URL`: the Neon string
+   - `AUTH_SECRET`: run `npx auth secret`
+   - `ZOHO_*`: optional for now. Without them, the Sync button is disabled.
+3. Create the tables and seed the data:
+   ```bash
+   npm run db:push        # creates all tables in Neon
+   npm run db:seed:demo   # 10 accounts + aliases + fake invoices/calls/targets for this and last month
+   npm run dev            # http://localhost:3000
+   ```
+4. Sign in with `<name>@b2b.local` and the `SEED_PASSWORD`, which defaults to `ChangeMe123!`.
+   - Reps: `fritzie@`, `pillow@`, `lonie@`, `flori@`, `khayzee@`, `joanna@`, `faith@`
+   - HR: `hr@b2b.local`
+   - Admins: `subir@b2b.local`, `jessa@b2b.local`
+
+   The emails are placeholders. Change them in `scripts/seed.ts` before you seed real accounts.
+
+`npm run db:seed` without `:demo` creates only the accounts and aliases. Demo rows use `DEMO-` ids and are replaced each time you re-run the script.
+
+## Where things live
+
+| What | File |
+|---|---|
+| Business rules: statuses, channel, packaging, aliases, New Brands, stretch factor | `src/lib/config.ts` |
+| Week buckets (W1 = days 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–end) | `src/lib/period.ts` |
+| Tracker calculations: Values, TLB, Billing Eff., Calls, New Brands | `src/lib/metrics.ts` |
+| Zoho API client / sync engine | `src/lib/zoho.ts`, `src/lib/sync.ts` |
+| Sync endpoint (admin only) | `src/app/api/zoho/sync/route.ts` |
+| DB schema | `src/db/schema.ts` |
+| Route-level role checks | `src/auth.ts` (`authorized`) + `src/proxy.ts` |
+| Data-level role checks | `requireRole()` in every page and server action (`src/lib/rbac.ts`) |
+| Server actions (log call, CMT, targets, aliases) | `src/app/actions.ts` |
+
+## Pages
+
+| Role | Pages |
+|---|---|
+| Rep | `/me` dashboard (own numbers only, CMT input), `/calls/new` log call, `/calls` my calls |
+| HR | `/targets`: monthly target editor plus read-only quarterly progress |
+| Admin | `/admin` master dashboard (TST, weekly values, New Brands, Sync button), `/admin/reps/[id]`, `/admin/invoices`, `/admin/calls`, `/admin/settings` (aliases, users, call rule, sync history), `/targets` |
+
+## Zoho sync
+
+- Admins press **Sync Zoho Books** and pick a date range (default: the current month). The admin dashboard also auto-syncs on load if the last sync is more than 30 minutes old.
+- The sync is incremental. An invoice is fetched again only when its `last_modified_time` has changed.
+- Invoices that become Void or Draft, or move to a non-B2B channel, are deleted on the next sync.
+- An unknown `B2B | …` sales person is still stored. Its invoice gets no rep and is listed under **Settings** and **Invoices → Unmapped**. Adding an alias re-assigns those invoices.
+- Zoho allows about 100 requests per minute, and Vercel Hobby stops a function after 60 seconds. For the first backfill, run it locally:
+  `npm run sync -- 2026-09 2026-11`
+
+Zoho setup: go to api-console.zoho.com → Self Client. Use scope `ZohoBooks.invoices.READ,ZohoBooks.contacts.READ` and exchange the grant code for a refresh token. Set `ZOHO_CHANNEL_FIELD` to the API name of the CHANNEL custom field, which you can see in Zoho Books → Settings → Invoices → Custom fields.
+
+## Decisions to review (marked for later edits)
+
+- **Extra tables:** `user_aliases` (Zoho name → rep), `commitments` (weekly CMT) and `app_settings` (the call-exclusion toggle).
+- **TLB** = distinct products per invoice, summed (`metrics.ts`, one query to change).
+- **Billing Efficiency for the month** = unique customers across the month. It is not the sum of the weekly counts.
+- **Values** = sum of line `item_total`, which is pre-VAT, after excluding packaging and zero lines.
+- **Brand** = matched from the item name against `NEW_BRANDS`.
+- **Targets** are stored per month. A quarterly target is the sum of its three months.
+- **Historical targets** from the Excel file are not imported yet. The file isn't in this folder.
+- **shadcn/ui:** the light component versions in `src/components/ui.tsx` can be replaced with real shadcn components later.
