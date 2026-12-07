@@ -5,7 +5,7 @@ export default async function TeamValues({ searchParams }: { searchParams: Promi
   const { year, month, rows, total } = await loadTeam(searchParams);
   return (
     <div className="space-y-6">
-      <TeamTitle title="Values" year={year} month={month} />
+      <TeamTitle title="Revenue" year={year} month={month} />
       <RevenueTst rows={rows} total={total} />
     </div>
   );

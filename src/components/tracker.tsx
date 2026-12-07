@@ -10,7 +10,7 @@ export type TrackerLinks = { values: string; tlb: string; billing: string; calls
 /** Four KPI tiles. With `links`, each tile opens that tracker's page. */
 export function KpiCards({ m, links }: { m: RepMetrics; links?: TrackerLinks }) {
   const items = [
-    { label: "Values", actual: m.values.total, target: m.target.values, fmt: peso, sub: `Stretch 1.1: ${peso(m.target.stretch)}`, href: links?.values },
+    { label: "Revenue", actual: m.values.total, target: m.target.values, fmt: peso, sub: `Stretch 1.1: ${peso(m.target.stretch)}`, href: links?.values },
     { label: "TLB (lines billed)", actual: m.tlb.total, target: m.target.tlb, fmt: num, href: links?.tlb },
     { label: "Billing Efficiency", actual: m.billing.total, target: m.target.billing, fmt: num, sub: "unique billed customers", href: links?.billing },
     { label: "Effective Calls", actual: m.calls.total, target: m.target.calls, fmt: num, href: links?.calls },
@@ -40,7 +40,7 @@ export function ValuesTable({ m, editable, year, month }: { m: RepMetrics; edita
   const btd = Math.max(0, m.target.values - m.values.total);
   return (
     <Card>
-      <CardHeader title="Values vs commitments" description="Sum of billed line totals (net of VAT, voids excluded)" />
+      <CardHeader title="Revenue vs commitments" description="Sum of billed line totals (net of VAT, voids excluded)" />
       <div className="grid gap-6 p-5 lg:grid-cols-[1fr_260px]">
         <form action={saveCommitments}>
           <input type="hidden" name="year" value={year} />
@@ -117,7 +117,7 @@ export function ActivityTable({ m, rows = ["values", "tlb", "billing", "calls"],
             <tr><th>Tracker</th>{WEEKS.map((w) => <th key={w} className="num">{w}</th>)}<th className="num">Month</th><th className="num">Target</th><th className="num">%</th></tr>
           </thead>
           <tbody>
-            {rows.includes("values") && <WeeklyRow label="Values" w={m.values} target={m.target.values} fmt={peso} />}
+            {rows.includes("values") && <WeeklyRow label="Revenue" w={m.values} target={m.target.values} fmt={peso} />}
             {rows.includes("tlb") && <WeeklyRow label="TLB" w={m.tlb} target={m.target.tlb} />}
             {rows.includes("billing") && <WeeklyRow label="Billing Efficiency" w={m.billing} target={m.target.billing} />}
             {rows.includes("calls") && <WeeklyRow label="Effective Calls" w={m.calls} target={m.target.calls} />}

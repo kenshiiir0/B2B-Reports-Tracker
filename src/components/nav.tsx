@@ -1,58 +1,75 @@
-import Link from "next/link";
 import { auth, signOut } from "@/auth";
-import { SidebarLinks } from "@/components/sidebar-links";
+import { Icon, Sidebar, type NavLink, type NavSection } from "@/components/sidebar-links";
+import type { Role } from "@/db/schema";
 import { isTargetEditor } from "@/lib/target-editors";
 
 // Each role only gets links to pages it is allowed to open (route access itself is enforced in auth.ts).
-const TEAM_TRACKERS = [
-  { href: "/team/values", label: "Values" },
-  { href: "/team/tlb", label: "TLB & New Brands" },
-  { href: "/team/billing", label: "Billing Efficiency" },
-  { href: "/team/calls", label: "Effective Calls" },
+// Tracker names follow the B2B SALES TRACKER sheet's blocks: REVENUE, TLB, BILLING EFFICIENCY, EFFECTIVE CALLS.
+const TEAM_TRACKERS: NavLink[] = [
+  { href: "/team/values", label: "Revenue", icon: "revenue" },
+  { href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
+  { href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
+  { href: "/team/calls", label: "Effective Calls", icon: "calls" },
 ];
+const TARGETS: NavLink = { href: "/targets", label: "Targets", icon: "target" };
 
-const LINKS = {
-  rep: [
-    { href: "/me", label: "Overview" },
-    { href: "/me/values", label: "Values" },
-    { href: "/me/tlb", label: "TLB & New Brands" },
-    { href: "/me/billing", label: "Billing Efficiency" },
-    { href: "/calls", label: "Effective Calls" }, // calls list + "Add call"
-    { href: "/me/invoices", label: "Invoices (Zoho)" },
-  ],
-  hr: [...TEAM_TRACKERS, { href: "/targets", label: "Targets" }],
-  admin: [
-    { href: "/admin", label: "Overview" },
-    ...TEAM_TRACKERS,
-    { href: "/admin/invoices", label: "Invoices" },
-    { href: "/admin/calls", label: "Call Feed" },
-    { href: "/targets", label: "Targets" },
-    { href: "/admin/settings", label: "Settings" },
-  ],
-};
+function sectionsFor(role: Role, targetEditor: boolean): NavSection[] {
+  if (role === "admin") {
+    return [
+      { links: [{ href: "/admin", label: "Overview", icon: "home" }] },
+      { title: "Team trackers", links: TEAM_TRACKERS },
+      { title: "Records", links: [
+        { href: "/admin/invoices", label: "Invoices", icon: "invoice" },
+        { href: "/admin/calls", label: "Call Feed", icon: "feed" },
+      ] },
+      { title: "Setup", links: [TARGETS, { href: "/admin/settings", label: "Settings", icon: "settings" }] },
+    ];
+  }
+  if (role === "hr") {
+    return [{ title: "Team trackers", links: TEAM_TRACKERS }, { title: "Setup", links: [TARGETS] }];
+  }
+  return [
+    { links: [{ href: "/me", label: "Overview", icon: "home" }] },
+    { title: "My trackers", links: [
+      { href: "/me/values", label: "Revenue", icon: "revenue" },
+      { href: "/me/tlb", label: "TLB & New Brands", icon: "tlb" },
+      { href: "/me/billing", label: "Billing Efficiency", icon: "billing" },
+      { href: "/calls", label: "Effective Calls", icon: "calls" },
+    ] },
+    { title: "Records", links: [{ href: "/me/invoices", label: "Invoices (Zoho)", icon: "invoice" }] },
+    // the target editor gets Targets even as a rep (admin and HR already have it)
+    ...(targetEditor ? [{ title: "Setup", links: [TARGETS] }] : []),
+  ];
+}
+
+const ROLE_LABEL: Record<Role, string> = { admin: "Admin", hr: "HR", rep: "Sales rep" };
 
 export async function Nav() {
   const session = await auth();
   if (!session?.user) return null;
   const { role, shortName, userId } = session.user;
-  // the target editor gets Targets even as a rep (admin and HR already have it)
-  const links = role === "rep" && isTargetEditor(userId) ? [...LINKS.rep, { href: "/targets", label: "Targets" }] : LINKS[role];
+  const initials = shortName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
+  const footer = (
+    <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">{initials}</span>
+      <div className="min-w-0 flex-1 leading-tight">
+        <p className="truncate text-sm font-medium text-white">{shortName}</p>
+        <p className="text-xs text-slate-400">{ROLE_LABEL[role]}</p>
+      </div>
+      <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
+        <button title="Sign out" aria-label="Sign out" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
+          <Icon name="logout" />
+        </button>
+      </form>
+    </div>
+  );
+
   return (
-    <aside className="border-b border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
-      <div className="flex items-center gap-3 px-4 py-3 md:block md:py-5">
-        <Link href="/" className="font-semibold text-brand">B2B Sales Tracker</Link>
-      </div>
-      <div className="px-2 pb-2 md:flex-1 md:px-3">
-        <SidebarLinks links={links} />
-      </div>
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm md:block md:space-y-2">
-        <div className="text-slate-500">
-          <span className="font-medium text-slate-700">{shortName}</span> · <span className="uppercase">{role}</span>
-        </div>
-        <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
-          <button className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 md:-mx-2">Sign out</button>
-        </form>
-      </div>
-    </aside>
+    <Sidebar
+      sections={sectionsFor(role, isTargetEditor(userId))}
+      action={role === "rep" ? { href: "/calls/new", label: "Log a call" } : undefined}
+      footer={footer}
+    />
   );
 }

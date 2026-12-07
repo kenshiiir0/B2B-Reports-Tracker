@@ -9,7 +9,7 @@ export default async function MyValues({ searchParams }: { searchParams: Promise
   const { m } = await loadRep(user.id, year, month);
   return (
     <div className="space-y-6">
-      <RepTitle title="Values" year={year} month={month} />
+      <RepTitle title="Revenue" year={year} month={month} />
       <ValuesTable m={m} editable year={year} month={month} />
     </div>
   );
