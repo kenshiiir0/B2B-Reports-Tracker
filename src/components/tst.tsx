@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import { num } from "@/lib/format";
+import { num, percent } from "@/lib/format";
 import type { RepMetrics, Weekly } from "@/lib/metrics";
 import { WEEKS } from "@/lib/period";
 
@@ -19,7 +19,7 @@ const BG = {
 };
 export type TstTone = "tlb" | "billing" | "calls";
 
-const pct2 = (a: number, t: number) => (t ? `${((a / t) * 100).toFixed(2)}%` : "0.00%");
+const pct2 = (a: number, t: number) => (t ? percent(a / t) : "0.00%");
 const sheetLabel = (name: string) => `B2B | ${name.toUpperCase()}`;
 
 function Th({ children, bg, first }: { children: ReactNode; bg: string; first?: boolean }) {

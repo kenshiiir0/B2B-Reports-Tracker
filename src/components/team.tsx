@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { getMonthlyMetrics, grandTotal, type RepMetrics, type Weekly } from "@/lib/metrics";
-import { num, peso } from "@/lib/format";
+import { num, percent, peso } from "@/lib/format";
 import { monthPace, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 import { MonthPicker } from "./month-picker";
@@ -71,7 +71,7 @@ export function TeamSummary({ label, icon, rows, total, pick, target, money, yea
         />
         <StatTile
           label="Reps on pace" icon="billing" value={<>{onPace}<span className="text-lg font-semibold text-slate-400"> / {withTarget.length}</span></>}
-          sub={pace > 0 && pace < 1 ? `On pace = at least ${Math.round(pace * 100)}% of target by today` : "Reps who reached their target"}
+          sub={pace > 0 && pace < 1 ? `On pace = at least ${percent(pace)} of target by today` : "Reps who reached their target"}
         />
       </StatGrid>
       <RankBars

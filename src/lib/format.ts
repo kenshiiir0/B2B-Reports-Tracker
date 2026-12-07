@@ -3,8 +3,11 @@ export const peso = (n: number) =>
 
 export const num = (n: number) => n.toLocaleString("en-PH", { maximumFractionDigits: 0 });
 
-export const pct = (actual: number, target: number) =>
-  target > 0 ? `${Math.round((actual / target) * 100)}%` : "—";
+/** A ratio (0–1) as a percentage with 2 decimals, e.g. 0.1166 → "11.66%". */
+export const percent = (ratio: number) => `${(ratio * 100).toFixed(2)}%`;
+
+/** actual ÷ target as a percentage with 2 decimals; "—" without a target. */
+export const pct = (actual: number, target: number) => (target > 0 ? percent(actual / target) : "—");
 
 export const dateTime = (d: Date | string) =>
   new Date(d).toLocaleString("en-PH", {

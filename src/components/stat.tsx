@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "./sidebar-links";
+import { percent, pct } from "@/lib/format";
 import { Card, Progress, cx } from "./ui";
 
 /** On pace = achieved share of target ≥ share of the month's working days done. */
@@ -15,7 +16,6 @@ export function paceStatus(actual: number, target: number, pace: number) {
   return { label: "Behind", tone: "bg-red-100 text-red-700" };
 }
 
-const pct = (a: number, t: number) => (t > 0 ? `${((a / t) * 100).toFixed(t > 0 && a / t < 0.1 ? 1 : 0)}%` : "—");
 
 /**
  * KPI tile: icon + label, big number, "of <target>" with %, a progress bar with the pace marker and an
@@ -67,7 +67,7 @@ export function RankBars({ title, rows, fmt, pace }: {
         <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
         {pace > 0 && pace < 1 && (
           <span className="flex items-center gap-1.5 text-xs text-slate-500">
-            <span className="inline-block h-3 w-0.5 rounded bg-slate-500" /> where they should be today ({Math.round(pace * 100)}%)
+            <span className="inline-block h-3 w-0.5 rounded bg-slate-500" /> where they should be today ({percent(pace)})
           </span>
         )}
       </div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { num, peso } from "@/lib/format";
+import { num, percent, peso } from "@/lib/format";
 import { getMonthlyMetrics } from "@/lib/metrics";
 import { monthPace, workingDaysLeft, ymString } from "@/lib/period";
 import { InvoiceList } from "./invoice-list";
@@ -46,7 +46,7 @@ export async function RepOverview({ userId, year, month }: { userId: number; yea
       <RepTitle
         title={`Hi, ${rep.shortName}`} eyebrow="My month" year={year} month={month}
         subtitle={pace > 0 && pace < 1
-          ? `${Math.round(pace * 100)}% of the month's working days are done, ${daysLeft} left (Mon–Sat). The grey line on each bar is where you should be today.`
+          ? `${percent(pace)} of the month's working days are done, ${daysLeft} left (Mon–Sat). The grey line on each bar is where you should be today.`
           : undefined}
       />
       <KpiCards m={m} links={REP_LINKS} pace={pace} />
@@ -102,7 +102,7 @@ export function RepTrackerSummary({ label, icon, actual, target, money, year, mo
       />
       <StatTile
         label="Where you should be today" icon="home" value={fmt(Math.round(target * pace))}
-        sub={pace > 0 && pace < 1 ? `${Math.round(pace * 100)}% of target, because ${Math.round(pace * 100)}% of the working days are done` : pace >= 1 ? "Month is over" : "Month hasn't started"}
+        sub={pace > 0 && pace < 1 ? `${percent(pace)} of target, because ${percent(pace)} of the working days are done` : pace >= 1 ? "Month is over" : "Month hasn't started"}
       />
     </StatGrid>
   );

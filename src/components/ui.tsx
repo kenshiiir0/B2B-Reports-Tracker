@@ -130,7 +130,7 @@ export function Progress({ actual, target, pace }: { actual: number; target: num
     <div className="relative h-2 w-full rounded-full bg-slate-100">
       <div className={cx("h-full rounded-full", color)} style={{ width: `${p}%` }} />
       {pace !== undefined && pace > 0 && pace < 1 && (
-        <span className="absolute -top-1 -bottom-1 w-0.5 rounded bg-slate-500" style={{ left: `${pace * 100}%` }} title={`Expected by today: ${Math.round(pace * 100)}%`} />
+        <span className="absolute -top-1 -bottom-1 w-0.5 rounded bg-slate-500" style={{ left: `${pace * 100}%` }} title={`Expected by today: ${(pace * 100).toFixed(2)}%`} />
       )}
     </div>
   );
