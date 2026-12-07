@@ -11,9 +11,9 @@ import { PageTitle } from "./ui";
 
 export type TeamRow = { id: number; name: string; href?: string; m: RepMetrics };
 
-/** Shared loader for the team tracker pages (admin + HR). Admins get links to each rep's drill-down. */
+/** Shared loader for the team tracker pages (admin only). Admins get links to each rep's drill-down. */
 export async function loadTeam(searchParams: Promise<{ ym?: string }>) {
-  const user = await requireRole("admin", "hr");
+  const user = await requireRole("admin");
   const { year, month } = parsePeriod((await searchParams).ym);
   const { reps, metrics } = await getMonthlyMetrics(year, month);
   const ym = ymString(year, month);

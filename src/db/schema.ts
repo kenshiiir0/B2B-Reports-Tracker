@@ -3,6 +3,7 @@ import {
   uniqueIndex, index,
 } from "drizzle-orm/pg-core";
 
+// "hr" is no longer used (HR role removed 2026-12-07); it stays in the database type so no migration is needed.
 export const roleEnum = pgEnum("role", ["rep", "hr", "admin"]);
 export const weekEnum = pgEnum("week_bucket", ["W1", "W2", "W3", "W4"]);
 
@@ -16,6 +17,11 @@ export const users = pgTable("users", {
   role: roleEnum("role").notNull().default("rep"),
   zohoSalespersonName: text("zoho_salesperson_name"), // primary Zoho tag (informational; mapping lives in user_aliases)
   isActive: boolean("is_active").notNull().default(true),
+  // sign-in protection: 5 wrong passwords in a row lock the account for 15 minutes (see auth.ts)
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  // set by scripts/reset-passwords.ts; the user must pick their own password before using the app
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

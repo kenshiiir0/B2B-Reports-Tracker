@@ -65,7 +65,7 @@ export default async function SettingsPage() {
               <tr key={u.id}>
                 <td>{u.shortName} <span className="text-slate-400">({u.fullName})</span></td>
                 <td>{u.email}</td>
-                <td><Badge tone={u.role === "admin" ? "teal" : u.role === "hr" ? "amber" : "slate"}>{u.role}</Badge></td>
+                <td><Badge tone={u.role === "admin" ? "teal" : "slate"}>{u.role}</Badge></td>
                 <td>{u.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">inactive</Badge>}</td>
                 <td className="text-right">
                   {u.id !== me.id && (

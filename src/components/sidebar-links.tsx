@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export type IconName =
-  | "home" | "revenue" | "tlb" | "billing" | "calls" | "invoice" | "feed" | "target" | "settings" | "plus" | "logout" | "menu" | "close";
+  | "home" | "revenue" | "tlb" | "billing" | "calls" | "invoice" | "feed" | "target" | "settings" | "plus" | "logout" | "menu" | "close" | "key";
 export type NavLink = { href: string; label: string; icon: IconName };
 export type NavSection = { title?: string; links: NavLink[] };
 
@@ -23,6 +23,7 @@ const PATHS: Record<IconName, ReactNode> = {
   logout: <><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="m10 17-5-5 5-5" /><path d="M5 12h11" /></>,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  key: <><circle cx="8" cy="15" r="4" /><path d="m10.8 12.2 8.7-8.7" /><path d="m18 5 2 2" /><path d="m15 8 2 2" /></>,
 };
 
 export function Icon({ name, className = "size-[18px]" }: { name: IconName; className?: string }) {

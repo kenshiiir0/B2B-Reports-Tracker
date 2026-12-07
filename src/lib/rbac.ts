@@ -12,11 +12,11 @@ export async function requireRole(...roles: Role[]) {
   return { id: userId, role, shortName };
 }
 
-/** Targets page: admin and HR can view; only the target editor(s) can view and change. */
+/** Targets page: admins can view; only the target editor(s) can view and change. */
 export async function requireTargetViewer() {
   const user = await requireRole();
   const canEdit = isTargetEditor(user.id);
-  if (!canEdit && user.role !== "admin" && user.role !== "hr") redirect(homeFor(user.role));
+  if (!canEdit && user.role !== "admin") redirect(homeFor(user.role));
   return { ...user, canEdit };
 }
 
@@ -28,5 +28,5 @@ export async function requireTargetEditor() {
 }
 
 export function homeFor(role: Role) {
-  return role === "admin" ? "/admin" : role === "hr" ? "/team/values" : "/me";
+  return role === "admin" ? "/admin" : "/me";
 }

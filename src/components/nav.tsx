@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { auth, signOut } from "@/auth";
 import { Icon, Sidebar, type NavLink, type NavSection } from "@/components/sidebar-links";
 import type { Role } from "@/db/schema";
@@ -25,9 +26,6 @@ function sectionsFor(role: Role, targetEditor: boolean): NavSection[] {
       { title: "Setup", links: [TARGETS, { href: "/admin/settings", label: "Settings", icon: "settings" }] },
     ];
   }
-  if (role === "hr") {
-    return [{ title: "Team trackers", links: TEAM_TRACKERS }, { title: "Setup", links: [TARGETS] }];
-  }
   return [
     { links: [{ href: "/me", label: "Overview", icon: "home" }] },
     { title: "My trackers", links: [
@@ -37,12 +35,12 @@ function sectionsFor(role: Role, targetEditor: boolean): NavSection[] {
       { href: "/calls", label: "Effective Calls", icon: "calls" },
     ] },
     { title: "Records", links: [{ href: "/me/invoices", label: "Invoices (Zoho)", icon: "invoice" }] },
-    // the target editor gets Targets even as a rep (admin and HR already have it)
+    // the target editor gets Targets even as a rep (admins already have it)
     ...(targetEditor ? [{ title: "Setup", links: [TARGETS] }] : []),
   ];
 }
 
-const ROLE_LABEL: Record<Role, string> = { admin: "Admin", hr: "HR", rep: "Sales rep" };
+const ROLE_LABEL: Record<Role, string> = { admin: "Admin", hr: "HR (unused)", rep: "Sales rep" };
 
 export async function Nav() {
   const session = await auth();
@@ -57,6 +55,9 @@ export async function Nav() {
         <p className="truncate text-sm font-medium text-white">{shortName}</p>
         <p className="text-xs text-slate-400">{ROLE_LABEL[role]}</p>
       </div>
+      <Link href="/account/password" title="Change password" aria-label="Change password" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
+        <Icon name="key" />
+      </Link>
       <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
         <button title="Sign out" aria-label="Sign out" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
           <Icon name="logout" />
