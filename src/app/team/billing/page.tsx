@@ -1,14 +1,16 @@
-import { TeamTitle, TeamWeeklyTable, loadTeam } from "@/components/team";
+import { TeamTitle, loadTeam } from "@/components/team";
+import { CountTst } from "@/components/tst";
+import { workingDaysLeft } from "@/lib/period";
 
 export default async function TeamBilling({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
   const { year, month, rows, total } = await loadTeam(searchParams);
   return (
     <div className="space-y-6">
       <TeamTitle title="Billing Efficiency" year={year} month={month} />
-      <TeamWeeklyTable
-        title="Unique billed customers" description="Weekly counts; a rep's month total counts each customer once."
-        rows={rows} total={total} pick={(m) => m.billing} target={(m) => m.target.billing}
-        footnote="Grand Total adds up each rep's customers, so a hospital billed by two reps counts twice."
+      <CountTst
+        title="BILLING EFFICIENCY" tone="billing" rows={rows} total={total} daysLeft={workingDaysLeft(year, month)}
+        pick={(m) => m.billing} target={(m) => m.target.billing}
+        note="Each week counts distinct customers billed; TOTAL ACH counts a customer once for the month."
       />
     </div>
   );

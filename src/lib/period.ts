@@ -62,3 +62,16 @@ export function periodLabel(year: number, month: number) {
 export function ymString(year: number, month: number) {
   return `${year}-${pad(month)}`;
 }
+
+/** Mon–Sat working days left in the month, counting today. 0 for past months. */
+export function workingDaysLeft(year: number, month: number) {
+  const now = nowInManila();
+  const last = Number(monthRange(year, month).end.slice(8));
+  let from: number;
+  if (year < now.year || (year === now.year && month < now.month)) return 0;
+  else if (year === now.year && month === now.month) from = now.day;
+  else from = 1;
+  let n = 0;
+  for (let d = from; d <= last; d++) if (new Date(Date.UTC(year, month - 1, d)).getUTCDay() !== 0) n++;
+  return n;
+}

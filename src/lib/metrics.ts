@@ -50,7 +50,7 @@ function blank(userId: number): RepMetrics {
  * Returns the reps and, per month, a map userId -> metrics.
  */
 /** The raw query results (cached; see lib/cache.ts). getMetrics shapes them. */
-const loadMetricRows = cached("metrics-v2", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
+const loadMetricRows = cached("metrics-v3", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
   const d = db();
   const start = monthRange(year, fromMonth).start;
   const end = monthRange(year, toMonth).end;
@@ -66,23 +66,36 @@ const loadMetricRows = cached("metrics-v2", async (year: number, fromMonth: numb
   const callDate = sql`(${s.callLogs.loggedAt} AT TIME ZONE ${TIMEZONE})::date`;
   const callMonth = sql<number>`extract(month from ${callDate})::int`;
   const unsuccessful = sql<boolean>`${s.callLogs.outcome} in (${sql.join(UNSUCCESSFUL_OUTCOMES.map((o) => sql`${o}`), sql`, `)})`;
+  // Same counting as the TST sheet: an item / customer counts once per week, and once per month
+  const itemKey = sql`lower(trim(${s.invoiceItems.itemName}))`;
+  const callKey = sql`coalesce(${s.callLogs.customerId}, lower(trim(${s.callLogs.hospitalName})))`;
+  const callsIn = and(inArray(s.callLogs.userId, who), sql`${callDate} BETWEEN ${start} AND ${end}`);
+  const effective = sql<number>`(count(distinct ${callKey}) filter (where not ${unsuccessful}))::int`;
+  const attempts = sql<number>`count(distinct ${callKey})::int`;
   const periodCond = (y: Column, m: Column): SQL =>
     and(eq(y, year), between(m, fromMonth, toMonth))!;
 
-  const [reps, valueRows, billingWeekRows, billingMonthRows, callRows, brandRows, cmtRows, targetRows] = await d.batch([
+  const [reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows] = await d.batch([
     d.select({ id: s.users.id, shortName: s.users.shortName, fullName: s.users.fullName, role: s.users.role })
       .from(s.users).where(whoCond).orderBy(s.users.id),
 
-    // 1. Values + 2. TLB (TLB = distinct product lines per invoice, summed)
+    // 1. Values + 2. TLB per week (TLB = distinct item names billed that week)
     d.select({
         userId: s.invoices.userId, month: invMonth, week: s.invoices.weekBucket,
         values: sql<string>`coalesce(sum(${s.invoiceItems.itemTotal}), 0)`,
-        tlb: sql<number>`count(distinct ${s.invoiceItems.invoiceId} || '|' || coalesce(${s.invoiceItems.sku}, ${s.invoiceItems.itemName}))::int`,
+        tlb: sql<number>`count(distinct ${itemKey})::int`,
       })
       .from(s.invoiceItems)
       .innerJoin(s.invoices, eq(s.invoiceItems.invoiceId, s.invoices.invoiceId))
       .where(and(inRange, forUsers))
       .groupBy(s.invoices.userId, invMonth, s.invoices.weekBucket),
+
+    // ... TLB per month (an item billed in W1 and W3 counts once)
+    d.select({ userId: s.invoices.userId, month: invMonth, n: sql<number>`count(distinct ${itemKey})::int` })
+      .from(s.invoiceItems)
+      .innerJoin(s.invoices, eq(s.invoiceItems.invoiceId, s.invoices.invoiceId))
+      .where(and(inRange, forUsers))
+      .groupBy(s.invoices.userId, invMonth),
 
     // 3. Billing efficiency — unique billed customers per week ...
     d.select({ userId: s.invoices.userId, month: invMonth, week: s.invoices.weekBucket, n: sql<number>`count(distinct ${s.invoices.customerId})::int` })
@@ -94,13 +107,18 @@ const loadMetricRows = cached("metrics-v2", async (year: number, fromMonth: numb
       .from(s.invoices).where(and(inRange, forUsers))
       .groupBy(s.invoices.userId, invMonth),
 
-    // 4. Calls, split by successful/unsuccessful so the Effective Calls filter is applied below without another query
-    d.select({ userId: s.callLogs.userId, month: callMonth, week: s.callLogs.weekBucket, unsuccessful, n: sql<number>`count(*)::int` })
-      .from(s.callLogs)
-      .where(and(inArray(s.callLogs.userId, who), sql`${callDate} BETWEEN ${start} AND ${end}`))
-      // group by column position: the time-zone and outcome expressions carry query parameters,
+    // 4. Calls = distinct customers called per week, both with and without unsuccessful outcomes
+    //    so the Effective Calls filter is applied below without another query
+    d.select({ userId: s.callLogs.userId, month: callMonth, week: s.callLogs.weekBucket, effective, attempts })
+      .from(s.callLogs).where(callsIn)
+      // group by column position: the time-zone expression carries query parameters,
       // and Postgres doesn't treat two parameterised copies of an expression as the same
-      .groupBy(sql`1`, sql`2`, sql`3`, sql`4`),
+      .groupBy(sql`1`, sql`2`, sql`3`),
+
+    // ... and per month (a customer called in W1 and W3 counts once)
+    d.select({ userId: s.callLogs.userId, month: callMonth, effective, attempts })
+      .from(s.callLogs).where(callsIn)
+      .groupBy(sql`1`, sql`2`),
 
     // New Brands (value billed per brand)
     d.select({
@@ -118,14 +136,14 @@ const loadMetricRows = cached("metrics-v2", async (year: number, fromMonth: numb
     d.select().from(s.targets)
       .where(and(inArray(s.targets.userId, who), periodCond(s.targets.year, s.targets.month))),
   ]);
-  return { reps, valueRows, billingWeekRows, billingMonthRows, callRows, brandRows, cmtRows, targetRows };
+  return { reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows };
 });
 
 /** allCalls: count every dial attempt. Default: Effective Calls only (unsuccessful outcomes left out). */
 export type MetricOptions = { allCalls?: boolean };
 
 export async function getMetrics(year: number, fromMonth: number, toMonth: number, userIds?: number[], opts: MetricOptions = {}) {
-  const { reps, valueRows, billingWeekRows, billingMonthRows, callRows, brandRows, cmtRows, targetRows } =
+  const { reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows } =
     await loadMetricRows(year, fromMonth, toMonth, userIds);
 
   const excludeUnsuccessful = !opts.allCalls;
@@ -142,7 +160,11 @@ export async function getMetrics(year: number, fromMonth: number, toMonth: numbe
     const m = get(r.month, r.userId);
     if (!m) continue;
     add(m.values, r.week, Number(r.values));
-    add(m.tlb, r.week, r.tlb);
+    m.tlb[r.week] = r.tlb;
+  }
+  for (const r of tlbMonthRows) {
+    const m = get(r.month, r.userId);
+    if (m) m.tlb.total = r.n;
   }
   for (const r of billingWeekRows) {
     const m = get(r.month, r.userId);
@@ -152,10 +174,14 @@ export async function getMetrics(year: number, fromMonth: number, toMonth: numbe
     const m = get(r.month, r.userId);
     if (m) m.billing.total = r.n;
   }
+  const calls = (r: { effective: number; attempts: number }) => (excludeUnsuccessful ? r.effective : r.attempts);
   for (const r of callRows) {
-    if (excludeUnsuccessful && r.unsuccessful) continue;
     const m = get(r.month, r.userId);
-    if (m) add(m.calls, r.week, r.n);
+    if (m) m.calls[r.week] = calls(r);
+  }
+  for (const r of callMonthRows) {
+    const m = get(r.month, r.userId);
+    if (m) m.calls.total = calls(r);
   }
   for (const r of brandRows) {
     const m = get(r.month, r.userId);

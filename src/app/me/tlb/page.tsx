@@ -10,7 +10,7 @@ export default async function MyTlb({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-6">
       <RepTitle title="TLB & New Brands" year={year} month={month} />
-      <ActivityTable m={m} rows={["tlb"]} title="Total Line Billed" description="Distinct products billed per invoice, added up per week. Packaging and ₱0 lines included, as in the sheet." />
+      <ActivityTable m={m} rows={["tlb"]} title="Total Line Billed" description="Distinct items billed each week; the month counts an item once. Packaging and ₱0 lines included, as in the sheet." />
       <NewBrandsTable m={m} />
     </div>
   );

@@ -1,7 +1,9 @@
-import { RepName, TeamTitle, TeamWeeklyTable, loadTeam } from "@/components/team";
+import { RepName, TeamTitle, loadTeam } from "@/components/team";
+import { CountTst } from "@/components/tst";
 import { Card, CardHeader } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
 import { peso, pct } from "@/lib/format";
+import { workingDaysLeft } from "@/lib/period";
 
 export default async function TeamTlb({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
   const { year, month, rows, total } = await loadTeam(searchParams);
@@ -9,9 +11,10 @@ export default async function TeamTlb({ searchParams }: { searchParams: Promise<
   return (
     <div className="space-y-6">
       <TeamTitle title="TLB & New Brands" year={year} month={month} />
-      <TeamWeeklyTable
-        title="Total Line Billed" description="Distinct products billed per invoice, added up per week. Packaging and ₱0 lines included, as in the sheet."
-        rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb}
+      <CountTst
+        title="TLB" tone="tlb" rows={rows} total={total} daysLeft={workingDaysLeft(year, month)}
+        pick={(m) => m.tlb} target={(m) => m.target.tlb}
+        note="Each week counts distinct items billed; TOTAL ACH counts an item once for the month. Packaging and ₱0 lines included, as in the sheet."
       />
       <Card>
         <CardHeader title="New Brands" description="Value billed this month vs target" />

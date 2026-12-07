@@ -1,16 +1,17 @@
-import Link from "next/link";
 import { MonthPicker } from "@/components/month-picker";
 import { SyncButton } from "@/components/sync-button";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
 import { AUTO_SYNC_AFTER_MINUTES } from "@/lib/config";
-import { dateTime, num, peso, pct } from "@/lib/format";
-import { getMonthlyMetrics, grandTotal, type RepMetrics } from "@/lib/metrics";
-import { monthRange, nowInManila, parsePeriod, ymString } from "@/lib/period";
+import { CountTst, RevenueTst } from "@/components/tst";
+import { dateTime } from "@/lib/format";
+import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
+import { monthRange, nowInManila, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 import { lastSuccessfulSync } from "@/lib/sync";
 import { cached } from "@/lib/cache";
 import { zohoConfigured } from "@/lib/zoho";
 
+const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const cachedLastSync = cached("last-sync-v1", lastSuccessfulSync);
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
@@ -18,7 +19,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const { year, month } = parsePeriod((await searchParams).ym);
   // one batched request for every tracker + one for the sync status, both at once
   const [{ reps, metrics }, last] = await Promise.all([getMonthlyMetrics(year, month), cachedLastSync()]);
-  const rows = reps.map((r) => ({ rep: r, m: metrics.get(r.id)! }));
+  const ym = ymString(year, month);
+  const rows = reps.map((r) => ({ id: r.id, name: r.shortName, href: `/admin/reps/${r.id}?ym=${ym}`, m: metrics.get(r.id)! }));
+  const daysLeft = workingDaysLeft(year, month);
   const total = grandTotal(rows.map((r) => r.m));
 
   const now = nowInManila();
@@ -55,43 +58,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         </div>
       </Card>
 
-      <Card>
-        <CardHeader title="TST — all four trackers side by side" description="Click a name for that rep's full view. Export to Excel downloads this month in the TST sheet layout, with a New Brands sheet." />
-        <div className="overflow-x-auto">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Rep</th><th className="num">Target</th><th className="num">1.1 Target</th><th className="num">CMT</th>
-                <th className="num">Achieved</th><th className="num">BTD</th><th className="num">% Ach.</th>
-                <th className="num">TLB</th><th className="num">Billing Eff.</th><th className="num">Eff. Calls</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ rep, m }) => <TstRow key={rep.id} name={rep.shortName} href={`/admin/reps/${rep.id}?ym=${ymString(year, month)}`} m={m} />)}
-              <TstRow name="Grand Total" m={total} total />
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold text-slate-900">{MON[month - 1]}_TST</h2>
+        <p className="text-sm text-slate-500">Same blocks, columns and rows as the {MON[month - 1]}_TST sheet. Click a name for that rep&apos;s full view.</p>
+      </div>
+      <RevenueTst rows={rows} total={total} />
+      <CountTst title="TLB" tone="tlb" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.tlb} target={(m) => m.target.tlb} />
+      <CountTst title="BILLING EFFICIENCY" tone="billing" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.billing} target={(m) => m.target.billing} />
+      <CountTst title="EFFECTIVE CALLS" tone="calls" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.calls} target={(m) => m.target.calls} />
     </div>
-  );
-}
-
-function TstRow({ name, m, href, total }: { name: string; m: RepMetrics; href?: string; total?: boolean }) {
-  const fr = (a: number, t: number) => <>{num(a)}<span className="text-slate-400"> / {num(t)}</span></>;
-  return (
-    <tr className={total ? "total" : ""}>
-      <td>{href ? <Link href={href} className="font-medium text-brand hover:underline">{name}</Link> : name}</td>
-      <td className="num">{peso(m.target.values)}</td>
-      <td className="num">{peso(m.target.stretch)}</td>
-      <td className="num">{peso(m.cmt.total)}</td>
-      <td className="num font-semibold">{peso(m.values.total)}</td>
-      <td className="num">{peso(Math.max(0, m.target.values - m.values.total))}</td>
-      <td className="num">{pct(m.values.total, m.target.values)}</td>
-      <td className="num">{fr(m.tlb.total, m.target.tlb)}</td>
-      <td className="num">{fr(m.billing.total, m.target.billing)}</td>
-      <td className="num">{fr(m.calls.total, m.target.calls)}</td>
-    </tr>
   );
 }

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { getMonthlyMetrics, type Rep, type RepMetrics } from "./metrics";
-import { monthRange, nowInManila, WEEKS } from "./period";
+import { WEEKS, workingDaysLeft } from "./period";
 
 /**
  * The Overview as an Excel file in the same layout as the B2B SALES TRACKER "<MON>_TST" sheet:
@@ -27,19 +27,6 @@ const border = (c: Cell) =>
   (c.border = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } });
 const f = (formula: string, result: number) => ({ formula, result: Number.isFinite(result) ? result : 0 });
 const ratio = (a: number, b: number) => (b ? a / b : 0);
-
-/** Mon–Sat working days left in the month, counting today. 0 for past months. */
-function workingDaysLeft(year: number, month: number) {
-  const now = nowInManila();
-  const last = Number(monthRange(year, month).end.slice(8));
-  let from: number;
-  if (year < now.year || (year === now.year && month < now.month)) return 0;
-  else if (year === now.year && month === now.month) from = now.day;
-  else from = 1;
-  let n = 0;
-  for (let d = from; d <= last; d++) if (new Date(Date.UTC(year, month - 1, d)).getUTCDay() !== 0) n++;
-  return n;
-}
 
 function styleRow(row: ExcelJS.Row, from: number, to: number, opts: { argb?: string; bold?: boolean; fmt?: Record<number, string> } = {}) {
   for (let c = from; c <= to; c++) {
