@@ -55,7 +55,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
                 {reps.map((r) => {
                   const t = metrics.get(r.id)!.target;
                   const cell = (name: string, v: number, w = "w-28") => (
-                    <td className="num"><Input
+                    <td key={name} className="num"><Input
                         name={`${name}_${r.id}`} defaultValue={v || ""} inputMode="decimal" placeholder="0"
                         readOnly={!canEdit} tabIndex={canEdit ? undefined : -1}
                         className={`${w} text-right ${canEdit ? "" : "cursor-default border-transparent bg-slate-50 text-slate-700 focus:border-transparent"}`}
