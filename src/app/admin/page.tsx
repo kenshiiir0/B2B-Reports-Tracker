@@ -74,7 +74,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <p className="text-sm text-slate-500">Click a name for that rep&apos;s full view.</p>
       </div>
       <RevenueTst rows={rows} total={total} />
-      <CountTst title="TLB" tone="tlb" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.tlb} target={(m) => m.target.tlb} />
+      <CountTst title="TLB" tone="tlb" rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb} />
       <CountTst title="BILLING EFFICIENCY" tone="billing" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.billing} target={(m) => m.target.billing} />
       <CountTst title="EFFECTIVE CALLS" tone="calls" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.calls} target={(m) => m.target.calls} />
     </div>
