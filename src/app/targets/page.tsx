@@ -5,10 +5,10 @@ import { NEW_BRANDS } from "@/lib/config";
 import { num, peso, pct } from "@/lib/format";
 import { getMetrics, grandTotal } from "@/lib/metrics";
 import { parsePeriod, quarterOf, ymString } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requireTargetViewer } from "@/lib/rbac";
 
 export default async function TargetsPage({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  await requireRole("hr", "admin");
+  const { canEdit } = await requireTargetViewer();
   const { year, month } = parsePeriod((await searchParams).ym);
   const q = quarterOf(month);
   const qMonths = [3 * q - 2, 3 * q - 1, 3 * q];
@@ -30,13 +30,15 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
       <Card>
         <CardHeader
           title="Monthly targets"
-          description="Edit and save. Quarterly targets are the sum of the three months."
-          action={
+          description={canEdit
+            ? "Edit and save. Quarterly targets are the sum of the three months."
+            : "Read-only: only the target editor can change targets. Quarterly targets are the sum of the three months."}
+          action={canEdit && (
             <form action={copyTargetsFromPreviousMonth}>
               <input type="hidden" name="year" value={year} /><input type="hidden" name="month" value={month} />
               <Button variant="outline">Copy last month (where empty)</Button>
             </form>
-          }
+          )}
         />
         <form action={saveTargets}>
           <input type="hidden" name="year" value={year} />
@@ -53,7 +55,11 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
                 {reps.map((r) => {
                   const t = metrics.get(r.id)!.target;
                   const cell = (name: string, v: number, w = "w-28") => (
-                    <td className="num"><Input name={`${name}_${r.id}`} defaultValue={v || ""} inputMode="decimal" className={`${w} text-right`} placeholder="0" /></td>
+                    <td className="num"><Input
+                        name={`${name}_${r.id}`} defaultValue={v || ""} inputMode="decimal" placeholder="0"
+                        readOnly={!canEdit} tabIndex={canEdit ? undefined : -1}
+                        className={`${w} text-right ${canEdit ? "" : "cursor-default border-transparent bg-slate-50 text-slate-700 focus:border-transparent"}`}
+                      /></td>
                   );
                   return (
                     <tr key={r.id}>
@@ -69,7 +75,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-100 p-4 text-right"><Button>Save targets</Button></div>
+          {canEdit && <div className="border-t border-slate-100 p-4 text-right"><Button>Save targets</Button></div>}
         </form>
       </Card>
 

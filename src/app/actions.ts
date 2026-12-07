@@ -9,7 +9,7 @@ import { db, s } from "@/db";
 import { callOutcomes } from "@/db/schema";
 import { NEW_BRANDS } from "@/lib/config";
 import { nowInManila, quarterOf, weekBucketForDay, WEEKS } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requireRole, requireTargetEditor } from "@/lib/rbac";
 import { reassignByAlias } from "@/lib/sync";
 
 const money = (v: FormDataEntryValue | null) => {
@@ -78,9 +78,9 @@ export async function saveCommitments(formData: FormData) {
   revalidatePath("/me");
 }
 
-// ---------- HR / Admin: targets ----------
+// ---------- Targets (only the target editor, see lib/target-editors.ts) ----------
 export async function saveTargets(formData: FormData) {
-  const editor = await requireRole("hr", "admin");
+  const editor = await requireTargetEditor();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   if (!year || month < 1 || month > 12) throw new Error("Bad period");
@@ -109,7 +109,7 @@ export async function saveTargets(formData: FormData) {
 
 /** Copy every rep's targets from the previous month into this month (only where missing). */
 export async function copyTargetsFromPreviousMonth(formData: FormData) {
-  await requireRole("hr", "admin");
+  await requireTargetEditor();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   const py = month === 1 ? year - 1 : year;

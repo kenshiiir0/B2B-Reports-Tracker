@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth, signOut } from "@/auth";
 import { SidebarLinks } from "@/components/sidebar-links";
+import { isTargetEditor } from "@/lib/target-editors";
 
 // Each role only gets links to pages it is allowed to open (route access itself is enforced in auth.ts).
 const TEAM_TRACKERS = [
@@ -33,14 +34,16 @@ const LINKS = {
 export async function Nav() {
   const session = await auth();
   if (!session?.user) return null;
-  const { role, shortName } = session.user;
+  const { role, shortName, userId } = session.user;
+  // the target editor gets Targets even as a rep (admin and HR already have it)
+  const links = role === "rep" && isTargetEditor(userId) ? [...LINKS.rep, { href: "/targets", label: "Targets" }] : LINKS[role];
   return (
     <aside className="border-b border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-screen md:w-56 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
       <div className="flex items-center gap-3 px-4 py-3 md:block md:py-5">
         <Link href="/" className="font-semibold text-brand">B2B Sales Tracker</Link>
       </div>
       <div className="px-2 pb-2 md:flex-1 md:px-3">
-        <SidebarLinks links={LINKS[role]} />
+        <SidebarLinks links={links} />
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm md:block md:space-y-2">
         <div className="text-slate-500">

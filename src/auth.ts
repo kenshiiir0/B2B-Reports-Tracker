@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, s } from "@/db";
 import type { Role } from "@/db/schema";
+import { isTargetEditor } from "@/lib/target-editors";
 
 declare module "next-auth" {
   interface Session {
@@ -62,7 +63,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!role) return false; // -> redirect to /login
       let ok = true;
       if (path.startsWith("/admin") || path.startsWith("/api/zoho") || path.startsWith("/api/export")) ok = role === "admin";
-      else if (path.startsWith("/targets") || path.startsWith("/team")) ok = role === "admin" || role === "hr";
+      else if (path.startsWith("/targets")) ok = role === "admin" || role === "hr" || isTargetEditor(auth?.user?.userId);
+      else if (path.startsWith("/team")) ok = role === "admin" || role === "hr";
       else if (path.startsWith("/me") || path.startsWith("/calls")) ok = role === "rep";
       if (ok) return true;
       if (path.startsWith("/api/")) return Response.json({ error: "Forbidden" }, { status: 403 });
