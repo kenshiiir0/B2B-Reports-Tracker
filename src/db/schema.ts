@@ -97,8 +97,7 @@ export const callOutcomes = [
   "Connected / Discussed Portfolio",
   "PO Placed",
   "Follow-up Requested",
-  "Line Busy / Unattended",
-] as const;
+] as const; // only effective calls are logged (no "Line Busy / Unattended")
 
 export const callLogs = pgTable("call_logs", {
   id: serial("id").primaryKey(),

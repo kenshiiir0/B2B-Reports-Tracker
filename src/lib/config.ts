@@ -34,8 +34,8 @@ export const BRAND_ALIASES: Partial<Record<(typeof NEW_BRANDS)[number], string[]
 
 export const STRETCH_FACTOR = 1.1;
 
-/** Default for the admin toggle "Exclude unsuccessful calls from Effective Calls". */
-export const UNSUCCESSFUL_OUTCOMES = ["Line Busy / Unattended"];
+/** Effective Calls target per rep per month (set by management; the sheet's own cell is not used). */
+export const CALLS_TARGET_PER_MONTH = 1440;
 
 /** Auto-sync on admin dashboard load if the last successful sync is older than this. */
 export const AUTO_SYNC_AFTER_MINUTES = 30;

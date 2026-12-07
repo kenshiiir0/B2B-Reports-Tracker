@@ -29,7 +29,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { db, s } from "../src/db";
-import { NEW_BRANDS } from "../src/lib/config";
+import { NEW_BRANDS, CALLS_TARGET_PER_MONTH } from "../src/lib/config";
 import { quarterOf, weekBucketForDate } from "../src/lib/period";
 import { brandFor } from "../src/lib/sync";
 
@@ -225,7 +225,7 @@ async function main() {
       await d.insert(s.targets).values({
         userId, year, quarter: quarterOf(month), month,
         valuesTarget: String(t.values), tlbTarget: Math.round(t.tlb), billingEffTarget: Math.round(t.billing),
-        callsTarget: Math.round(t.calls),
+        callsTarget: CALLS_TARGET_PER_MONTH, // fixed per rep; the sheet showed 360 in DEC_TST
         newBrandsTargets: Object.fromEntries(NEW_BRANDS.filter((b) => t.nb[b]).map((b) => [b, t.nb[b]])),
         updatedBy: admin?.id ?? null,
       });

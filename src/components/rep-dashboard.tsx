@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { num, peso } from "@/lib/format";
-import { getMonthlyMetrics, type MetricOptions } from "@/lib/metrics";
+import { getMonthlyMetrics } from "@/lib/metrics";
 import { monthPace, workingDaysLeft, ymString } from "@/lib/period";
 import { InvoiceList } from "./invoice-list";
 import { MonthPicker } from "./month-picker";
@@ -15,8 +15,8 @@ import { PageTitle } from "./ui";
 export const REP_LINKS = { values: "/me/values", tlb: "/me/tlb", billing: "/me/billing", calls: "/calls" };
 
 /** One rep's metrics for a month; 404 if the id isn't a rep. */
-export async function loadRep(userId: number, year: number, month: number, opts?: MetricOptions) {
-  const { reps, metrics } = await getMonthlyMetrics(year, month, [userId], opts);
+export async function loadRep(userId: number, year: number, month: number) {
+  const { reps, metrics } = await getMonthlyMetrics(year, month, [userId]);
   const rep = reps[0];
   if (!rep || rep.role !== "rep") notFound();
   return { rep, m: metrics.get(userId)! };

@@ -1,7 +1,7 @@
 import { and, between, eq, inArray, isNotNull, sql, type Column, type SQL } from "drizzle-orm";
 import { db, s } from "@/db";
 import type { WeekBucket } from "@/db/schema";
-import { NEW_BRANDS, STRETCH_FACTOR, UNSUCCESSFUL_OUTCOMES, TIMEZONE } from "./config";
+import { NEW_BRANDS, STRETCH_FACTOR, TIMEZONE } from "./config";
 import { monthRange, WEEKS } from "./period";
 import { cached } from "./cache";
 
@@ -50,7 +50,7 @@ function blank(userId: number): RepMetrics {
  * Returns the reps and, per month, a map userId -> metrics.
  */
 /** The raw query results (cached; see lib/cache.ts). getMetrics shapes them. */
-const loadMetricRows = cached("metrics-v3", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
+const loadMetricRows = cached("metrics-v4", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
   const d = db();
   const start = monthRange(year, fromMonth).start;
   const end = monthRange(year, toMonth).end;
@@ -65,13 +65,11 @@ const loadMetricRows = cached("metrics-v3", async (year: number, fromMonth: numb
   const invMonth = sql<number>`extract(month from ${s.invoices.invoiceDate})::int`;
   const callDate = sql`(${s.callLogs.loggedAt} AT TIME ZONE ${TIMEZONE})::date`;
   const callMonth = sql<number>`extract(month from ${callDate})::int`;
-  const unsuccessful = sql<boolean>`${s.callLogs.outcome} in (${sql.join(UNSUCCESSFUL_OUTCOMES.map((o) => sql`${o}`), sql`, `)})`;
   // Same counting as the TST sheet: an item / customer counts once per week, and once per month
   const itemKey = sql`lower(trim(${s.invoiceItems.itemName}))`;
   const callKey = sql`coalesce(${s.callLogs.customerId}, lower(trim(${s.callLogs.hospitalName})))`;
   const callsIn = and(inArray(s.callLogs.userId, who), sql`${callDate} BETWEEN ${start} AND ${end}`);
-  const effective = sql<number>`(count(distinct ${callKey}) filter (where not ${unsuccessful}))::int`;
-  const attempts = sql<number>`count(distinct ${callKey})::int`;
+  const calledCustomers = sql<number>`count(distinct ${callKey})::int`;
   const periodCond = (y: Column, m: Column): SQL =>
     and(eq(y, year), between(m, fromMonth, toMonth))!;
 
@@ -107,16 +105,15 @@ const loadMetricRows = cached("metrics-v3", async (year: number, fromMonth: numb
       .from(s.invoices).where(and(inRange, forUsers))
       .groupBy(s.invoices.userId, invMonth),
 
-    // 4. Calls = distinct customers called per week, both with and without unsuccessful outcomes
-    //    so the Effective Calls filter is applied below without another query
-    d.select({ userId: s.callLogs.userId, month: callMonth, week: s.callLogs.weekBucket, effective, attempts })
+    // 4. Effective Calls = distinct customers called per week (only effective calls are logged)
+    d.select({ userId: s.callLogs.userId, month: callMonth, week: s.callLogs.weekBucket, n: calledCustomers })
       .from(s.callLogs).where(callsIn)
       // group by column position: the time-zone expression carries query parameters,
       // and Postgres doesn't treat two parameterised copies of an expression as the same
       .groupBy(sql`1`, sql`2`, sql`3`),
 
     // ... and per month (a customer called in W1 and W3 counts once)
-    d.select({ userId: s.callLogs.userId, month: callMonth, effective, attempts })
+    d.select({ userId: s.callLogs.userId, month: callMonth, n: calledCustomers })
       .from(s.callLogs).where(callsIn)
       .groupBy(sql`1`, sql`2`),
 
@@ -139,14 +136,10 @@ const loadMetricRows = cached("metrics-v3", async (year: number, fromMonth: numb
   return { reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows };
 });
 
-/** allCalls: count every dial attempt. Default: Effective Calls only (unsuccessful outcomes left out). */
-export type MetricOptions = { allCalls?: boolean };
-
-export async function getMetrics(year: number, fromMonth: number, toMonth: number, userIds?: number[], opts: MetricOptions = {}) {
+export async function getMetrics(year: number, fromMonth: number, toMonth: number, userIds?: number[]) {
   const { reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows } =
     await loadMetricRows(year, fromMonth, toMonth, userIds);
 
-  const excludeUnsuccessful = !opts.allCalls;
 
   const byMonth = new Map<number, Map<number, RepMetrics>>();
   for (let m = fromMonth; m <= toMonth; m++) byMonth.set(m, new Map(reps.map((r) => [r.id, blank(r.id)])));
@@ -174,14 +167,13 @@ export async function getMetrics(year: number, fromMonth: number, toMonth: numbe
     const m = get(r.month, r.userId);
     if (m) m.billing.total = r.n;
   }
-  const calls = (r: { effective: number; attempts: number }) => (excludeUnsuccessful ? r.effective : r.attempts);
   for (const r of callRows) {
     const m = get(r.month, r.userId);
-    if (m) m.calls[r.week] = calls(r);
+    if (m) m.calls[r.week] = r.n;
   }
   for (const r of callMonthRows) {
     const m = get(r.month, r.userId);
-    if (m) m.calls.total = calls(r);
+    if (m) m.calls.total = r.n;
   }
   for (const r of brandRows) {
     const m = get(r.month, r.userId);
@@ -210,8 +202,8 @@ export async function getMetrics(year: number, fromMonth: number, toMonth: numbe
 }
 
 /** One month. Omit userIds for all active reps. */
-export async function getMonthlyMetrics(year: number, month: number, userIds?: number[], opts?: MetricOptions) {
-  const { reps, byMonth } = await getMetrics(year, month, month, userIds, opts);
+export async function getMonthlyMetrics(year: number, month: number, userIds?: number[]) {
+  const { reps, byMonth } = await getMetrics(year, month, month, userIds);
   return { reps, metrics: byMonth.get(month)! };
 }
 
@@ -250,9 +242,3 @@ export const activeReps = cached("active-reps-v1", async () => {
     .where(and(eq(s.users.role, "rep"), eq(s.users.isActive, true)))
     .orderBy(s.users.id);
 });
-
-/** Card description for the Effective Calls table, matching the filter. */
-export const callsDescription = (allCalls: boolean) =>
-  allCalls
-    ? `All dial attempts, including ${UNSUCCESSFUL_OUTCOMES.join(", ")}.`
-    : `Effective calls only: ${UNSUCCESSFUL_OUTCOMES.join(", ")} not counted.`;

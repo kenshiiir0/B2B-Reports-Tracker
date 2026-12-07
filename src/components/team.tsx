@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { getMonthlyMetrics, grandTotal, type MetricOptions, type RepMetrics, type Weekly } from "@/lib/metrics";
+import { getMonthlyMetrics, grandTotal, type RepMetrics, type Weekly } from "@/lib/metrics";
 import { num, peso } from "@/lib/format";
 import { monthPace, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
@@ -12,10 +12,10 @@ import { PageTitle } from "./ui";
 export type TeamRow = { id: number; name: string; href?: string; m: RepMetrics };
 
 /** Shared loader for the team tracker pages (admin + HR). Admins get links to each rep's drill-down. */
-export async function loadTeam(searchParams: Promise<{ ym?: string }>, opts?: MetricOptions) {
+export async function loadTeam(searchParams: Promise<{ ym?: string }>) {
   const user = await requireRole("admin", "hr");
   const { year, month } = parsePeriod((await searchParams).ym);
-  const { reps, metrics } = await getMonthlyMetrics(year, month, undefined, opts);
+  const { reps, metrics } = await getMonthlyMetrics(year, month);
   const ym = ymString(year, month);
   const rows: TeamRow[] = reps.map((r) => ({
     id: r.id,

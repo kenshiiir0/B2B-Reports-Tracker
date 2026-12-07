@@ -1,5 +1,4 @@
 import { dateTime } from "@/lib/format";
-import { UNSUCCESSFUL_OUTCOMES } from "@/lib/config";
 import { Badge } from "./ui";
 
 type Row = { id: number; loggedAt: Date | string; weekBucket: string; hospitalName: string; outcome: string; remarks: string | null; rep?: string | null };
@@ -20,7 +19,7 @@ export function CallTable({ rows, showRep }: { rows: Row[]; showRep?: boolean })
               {showRep && <td>{r.rep}</td>}
               <td>{r.hospitalName}</td>
               <td>
-                <Badge tone={UNSUCCESSFUL_OUTCOMES.includes(r.outcome) ? "slate" : r.outcome === "PO Placed" ? "green" : "teal"}>{r.outcome}</Badge>
+                <Badge tone={r.outcome === "PO Placed" ? "green" : "teal"}>{r.outcome}</Badge>
               </td>
               <td className="max-w-md !whitespace-normal text-slate-600">{r.remarks}</td>
             </tr>
