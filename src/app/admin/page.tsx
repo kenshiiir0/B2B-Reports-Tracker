@@ -1,7 +1,6 @@
 import { MonthPicker } from "@/components/month-picker";
 import { SyncButton } from "@/components/sync-button";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
-import { AUTO_SYNC_AFTER_MINUTES } from "@/lib/config";
 import { CountTst, RevenueTst } from "@/components/tst";
 import { StatGrid, StatTile } from "@/components/stat";
 import { dateTime, num, peso } from "@/lib/format";
@@ -63,7 +62,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             defaultEnd={cur.end}
             lastSyncedAt={last ? new Date(last.syncedAt).toISOString() : null}
             autoEnabled={zohoConfigured()}
-            autoAfterMinutes={AUTO_SYNC_AFTER_MINUTES}
           />
         </div>
       </Card>

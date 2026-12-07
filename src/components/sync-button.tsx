@@ -1,21 +1,22 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AUTO_SYNC_LABEL, autoSyncDue, lastAutoSlot } from "@/lib/auto-sync";
 import { Button, Input } from "./ui";
 
 type Result = { upserted: number; unchanged: number; skipped: number; removed: number; fetched: number; unmapped: string[] };
 
-// When this browser tab last started an auto-sync. Kept outside the component so going back to the
+// The auto-sync slot this browser tab already tried. Kept outside the component so going back to the
 // Overview (which mounts the button again, sometimes from an older copy of the page) can't start another.
-let lastAutoAttempt = 0;
+let attemptedSlot = 0;
 
 /**
- * Manual sync form + auto-sync. Auto-sync runs only if the last successful sync (lastSyncedAt, ISO)
- * is really older than autoAfterMinutes, checked here in the browser at the moment the page opens.
+ * Manual sync form + catch-up auto-sync. Auto-sync only happens for the 12:00 nn / 4:00 pm slots
+ * (lib/auto-sync.ts): when the page opens after a slot and nothing synced since it. Otherwise manual.
  */
-export function SyncButton({ lastSynced, lastSyncedAt, defaultStart, defaultEnd, autoEnabled, autoAfterMinutes }: {
+export function SyncButton({ lastSynced, lastSyncedAt, defaultStart, defaultEnd, autoEnabled }: {
   lastSynced: string | null; lastSyncedAt: string | null; defaultStart: string; defaultEnd: string;
-  autoEnabled: boolean; autoAfterMinutes: number;
+  autoEnabled: boolean;
 }) {
   const router = useRouter();
   const [start, setStart] = useState(defaultStart);
@@ -26,7 +27,7 @@ export function SyncButton({ lastSynced, lastSyncedAt, defaultStart, defaultEnd,
 
   async function run(auto = false) {
     setBusy(true);
-    setMsg(auto ? { ok: true, text: `Auto-syncing: the last sync was more than ${autoAfterMinutes} minutes ago…` } : null);
+    setMsg(auto ? { ok: true, text: `Auto-syncing: scheduled sync (${AUTO_SYNC_LABEL}) hasn't run yet…` } : null);
     try {
       const res = await fetch("/api/zoho/sync", {
         method: "POST",
@@ -51,11 +52,10 @@ export function SyncButton({ lastSynced, lastSyncedAt, defaultStart, defaultEnd,
   }
 
   useEffect(() => {
-    const due = (t: number) => Date.now() - t > autoAfterMinutes * 60_000;
-    const lastOk = lastSyncedAt ? new Date(lastSyncedAt).getTime() : 0;
-    if (autoEnabled && !ran.current && due(lastOk) && due(lastAutoAttempt)) {
+    const slot = lastAutoSlot()?.getTime() ?? 0;
+    if (autoEnabled && !ran.current && slot !== attemptedSlot && autoSyncDue(lastSyncedAt ? new Date(lastSyncedAt) : null)) {
       ran.current = true;
-      lastAutoAttempt = Date.now();
+      attemptedSlot = slot;
       void run(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,7 +69,9 @@ export function SyncButton({ lastSynced, lastSyncedAt, defaultStart, defaultEnd,
         <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="w-40" />
         <Button onClick={() => run()} disabled={busy}>{busy ? "Syncing…" : "Sync Zoho Books"}</Button>
       </div>
-      <p className="text-xs text-slate-500">Last synced: {lastSynced ?? "never"}</p>
+      <p className="text-xs text-slate-500">
+        Last synced: {lastSynced ?? "never"} · Auto-sync runs at {AUTO_SYNC_LABEL} (Manila); any other time, click Sync Zoho Books.
+      </p>
       {msg && <p className={`text-sm ${msg.ok ? "text-slate-700" : "text-red-600"}`}>{msg.text}</p>}
     </div>
   );

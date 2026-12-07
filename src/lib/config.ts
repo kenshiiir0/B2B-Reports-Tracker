@@ -37,7 +37,5 @@ export const STRETCH_FACTOR = 1.1;
 /** Effective Calls target per rep per month (set by management; the sheet's own cell is not used). */
 export const CALLS_TARGET_PER_MONTH = 1440;
 
-/** Auto-sync on admin dashboard load if the last successful sync is older than this. */
-export const AUTO_SYNC_AFTER_MINUTES = 30;
 
 export const TIMEZONE = "Asia/Manila";

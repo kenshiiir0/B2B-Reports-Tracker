@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { DATA_TAG } from "@/lib/cache";
-import { AUTO_SYNC_AFTER_MINUTES } from "@/lib/config";
+import { autoSyncDue } from "@/lib/auto-sync";
 import { monthRange, nowInManila } from "@/lib/period";
 import { lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
 import { zohoConfigured } from "@/lib/zoho";
@@ -34,8 +34,8 @@ export async function POST(req: Request) {
 
   if (parsed.data.auto) {
     const last = await lastSuccessfulSync();
-    if (last && Date.now() - last.syncedAt.getTime() < AUTO_SYNC_AFTER_MINUTES * 60_000) {
-      return NextResponse.json({ skipped: true, reason: "recent", lastSyncedAt: last.syncedAt });
+    if (!autoSyncDue(last ? last.syncedAt : null)) {
+      return NextResponse.json({ skipped: true, reason: "not due", lastSyncedAt: last?.syncedAt ?? null });
     }
   }
 

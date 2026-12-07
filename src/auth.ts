@@ -58,7 +58,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     /** Route-level RBAC, evaluated in proxy.ts. Data-level checks live in lib/rbac.ts. */
     authorized({ auth, request }) {
       const path = request.nextUrl.pathname;
-      if (path.startsWith("/login")) return true;
+      if (path.startsWith("/login") || path.startsWith("/api/cron/")) return true; // cron routes check CRON_SECRET
       const role = auth?.user?.role;
       if (!role) return false; // -> redirect to /login
       let ok = true;
