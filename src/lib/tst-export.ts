@@ -5,7 +5,8 @@ import { WEEKS, workingDaysLeft } from "./period";
 /**
  * The Overview as an Excel file in the same layout as the B2B SALES TRACKER "<MON>_TST" sheet:
  * REVENUE, TLB, BILLING EFFICIENCY and EFFECTIVE CALLS blocks with live formulas
- * (1.1, TOTAL ACH, %AGE, BTD, DT, EOM CMT, weekly BTD, Grand Total), plus a "<MONTH>_NEW BRANDS" sheet.
+ * (1.1, TOTAL ACH, %AGE, BTD, DT, Grand Total), plus a "<MONTH>_NEW BRANDS" sheet.
+ * REVENUE ends at BTD and TLB has no DT, the same as the tables on screen.
  * Formulas also carry their computed result, so the file shows numbers even before Excel recalculates.
  */
 
@@ -15,7 +16,6 @@ const MONTH = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "
 // Fill colours taken from DEC_TST
 const C = {
   revenue: "FFCAEFD1", tlb: "FFC9DAF8", billing: "FFFCE5CD", calls: "FFC9DAF8",
-  cmt: "FFCFE2F3", inv: "FFD9E1F2", eom: "FFFCE5CD", w1: "FFD9EAD3", w2: "FFFFE599", w3: "FFF4CCCC", w4: "FFD9D2E9",
   total: "FFD9EAD3", dt: "FFFFF2CC",
 };
 const PESO = "#,##0";
@@ -51,8 +51,8 @@ function header(ws: ExcelJS.Worksheet, r: number, labels: [string, string][]) {
   row.height = 30;
 }
 
-function title(ws: ExcelJS.Worksheet, r: number, text: string, argb: string) {
-  ws.mergeCells(r, 1, r, 10);
+function title(ws: ExcelJS.Worksheet, r: number, text: string, argb: string, cols = 10) {
+  ws.mergeCells(r, 1, r, cols);
   const cell = ws.getCell(r, 1);
   cell.value = text;
   fill(cell, argb);
@@ -70,26 +70,18 @@ function revenueBlock(ws: ExcelJS.Worksheet, start: number, rows: { rep: Rep; m:
     ["SALES PERSON", C.revenue], ["TARGET", C.revenue], ["1.1", C.revenue],
     ["W1", C.revenue], ["W2", C.revenue], ["W3", C.revenue], ["W4", C.revenue],
     ["TOTAL\nACH", C.revenue], ["%AGE", C.revenue], ["BTD", C.revenue],
-    ["CMT", C.cmt], ["INV AS OF NOW", C.inv], ["EOM CMT", C.eom],
-    ["1st WEEK\nCMT", C.w1], ["1st WEEK\nSALES", C.w1], ["BTD (1ST)", C.w1],
-    ["2nd WEEK\nCMT", C.w2], ["2nd WEEK\nSALES", C.w2], ["BTD (2ND)", C.w2],
-    ["3rd WEEK\nCMT", C.w3], ["3rd WEEK\nSALES", C.w3], ["BTD (3RD)", C.w3],
-    ["4th WEEK\nCMT", C.w4], ["4th WEEK\nSALES", C.w4], ["BTD (4TH)", C.w4],
-    ["CURRENT\nACH", C.revenue], ["FINAL NO", C.revenue], ["%AGE", C.revenue],
   ]);
   const first = h + 1;
   const last = first + rows.length - 1;
   const fmt: Record<number, string> = {};
-  for (let c = 2; c <= 28; c++) fmt[c] = PESO;
+  for (let c = 2; c <= 10; c++) fmt[c] = PESO;
   fmt[9] = PCT;
-  fmt[28] = PCT;
 
   rows.forEach(({ rep, m }, i) => {
     const r = first + i;
     const row = ws.getRow(r);
     const t = m.target.values;
     const ach = m.values.total;
-    const cmt = m.cmt.total;
     row.getCell(1).value = label(rep);
     row.getCell(2).value = t;
     row.getCell(3).value = f(`B${r}*1.1`, t * 1.1);
@@ -97,23 +89,7 @@ function revenueBlock(ws: ExcelJS.Worksheet, start: number, rows: { rep: Rep; m:
     row.getCell(8).value = f(`SUM(D${r}:G${r})`, ach);
     row.getCell(9).value = f(`IFERROR(H${r}/B${r},0)`, ratio(ach, t));
     row.getCell(10).value = f(`B${r}-H${r}`, t - ach);
-    row.getCell(11).value = cmt;
-    row.getCell(12).value = null; // INV AS OF NOW: typed in by hand, as in the sheet
-    row.getCell(13).value = f(`N${r}+Q${r}+T${r}+W${r}`, cmt);
-    WEEKS.forEach((w, k) => {
-      const col = 14 + k * 3; // N, Q, T, W
-      const L = (n: number) => ws.getColumn(n).letter;
-      row.getCell(col).value = m.cmt[w];
-      row.getCell(col + 1).value = m.values[w];
-      row.getCell(col + 2).value = f(`${L(col)}${r}-${L(col + 1)}${r}`, m.cmt[w] - m.values[w]);
-    });
-    row.getCell(26).value = f(`H${r}`, ach);
-    row.getCell(27).value = f(`H${r}+L${r}`, ach);
-    row.getCell(28).value = f(`IFERROR(AA${r}/B${r},0)`, ratio(ach, t));
-    styleRow(row, 1, 28, { fmt, bold: true });
-    for (const [c, argb] of [[11, C.cmt], [12, C.inv], [13, C.eom], [14, C.w1], [15, C.w1], [16, C.w1], [17, C.w2], [18, C.w2], [19, C.w2], [20, C.w3], [21, C.w3], [22, C.w3], [23, C.w4], [24, C.w4], [25, C.w4]] as const) {
-      fill(row.getCell(c), argb);
-    }
+    styleRow(row, 1, 10, { fmt, bold: true });
   });
 
   // Grand Total
@@ -133,25 +109,22 @@ function revenueBlock(ws: ExcelJS.Worksheet, start: number, rows: { rep: Rep; m:
   row.getCell(8).value = f(sum("H"), A);
   row.getCell(9).value = f(`IFERROR(H${g}/B${g},0)`, ratio(A, T));
   row.getCell(10).value = f(sum("J"), T - A);
-  for (let c = 11; c <= 27; c++) {
-    const col = ws.getColumn(c).letter;
-    row.getCell(c).value = { formula: sum(col) };
-  }
-  row.getCell(28).value = f(`IFERROR(AA${g}/B${g},0)`, ratio(A, T));
-  styleRow(row, 1, 28, { argb: C.total, fmt });
+  styleRow(row, 1, 10, { argb: C.total, fmt });
   return g + 3;
 }
 
-/** TLB / BILLING EFFICIENCY / EFFECTIVE CALLS block: SALES PERSON | TARGET | W1–W4 | TOTAL ACH | %AGE | BTD | DT */
+/** TLB / BILLING EFFICIENCY / EFFECTIVE CALLS block: SALES PERSON | TARGET | W1–W4 | TOTAL ACH | %AGE | BTD, plus DT unless daysLeft is null. */
 function countBlock(
   ws: ExcelJS.Worksheet, start: number, name: string, argb: string, rows: { rep: Rep; m: RepMetrics }[],
-  pick: (m: RepMetrics) => { w: RepMetrics["tlb"]; target: number }, daysLeft: number,
+  pick: (m: RepMetrics) => { w: RepMetrics["tlb"]; target: number }, daysLeft: number | null,
 ) {
-  title(ws, start, name, argb);
+  const showDt = daysLeft !== null;
+  const lastCol = showDt ? 10 : 9;
+  title(ws, start, name, argb, lastCol);
   const h = start + 1;
   header(ws, h, [
     ["SALES PERSON", argb], ["TARGET", argb], ["W1", argb], ["W2", argb], ["W3", argb], ["W4", argb],
-    ["TOTAL\nACH", argb], ["%AGE", argb], ["BTD", argb], ["DT", C.dt],
+    ["TOTAL\nACH", argb], ["%AGE", argb], ["BTD", argb], ...(showDt ? [["DT", C.dt] as [string, string]] : []),
   ]);
   const first = h + 1;
   const last = first + rows.length - 1;
@@ -170,9 +143,9 @@ function countBlock(
     row.getCell(7).value = w.total;
     row.getCell(8).value = f(`IFERROR(G${r}/B${r},0)`, ratio(w.total, target));
     row.getCell(9).value = f(`B${r}-G${r}`, target - w.total);
-    row.getCell(10).value = dt(r, target - w.total);
-    styleRow(row, 1, 10, { fmt });
-    fill(row.getCell(10), C.dt);
+    if (showDt) row.getCell(10).value = dt(r, target - w.total);
+    styleRow(row, 1, lastCol, { fmt });
+    if (showDt) fill(row.getCell(10), C.dt);
   });
 
   const g = last + 1;
@@ -190,9 +163,9 @@ function countBlock(
   row.getCell(7).value = f(sum("G"), A);
   row.getCell(8).value = f(`IFERROR(G${g}/B${g},0)`, ratio(A, T));
   row.getCell(9).value = f(`B${g}-G${g}`, T - A);
-  row.getCell(10).value = dt(g, T - A);
-  styleRow(row, 1, 10, { argb: argb, fmt });
-  fill(row.getCell(10), C.dt);
+  if (showDt) row.getCell(10).value = dt(g, T - A);
+  styleRow(row, 1, lastCol, { argb: argb, fmt });
+  if (showDt) fill(row.getCell(10), C.dt);
   return g + 3;
 }
 
@@ -252,16 +225,16 @@ export async function buildTstWorkbook(year: number, month: number) {
   const ws = wb.addWorksheet(`${MON[month - 1]}_TST`);
 
   let r = revenueBlock(ws, 1, rows);
-  r = countBlock(ws, r, "TLB", C.tlb, rows, (m) => ({ w: m.tlb, target: m.target.tlb }), daysLeft);
+  r = countBlock(ws, r, "TLB", C.tlb, rows, (m) => ({ w: m.tlb, target: m.target.tlb }), null);
   r = countBlock(ws, r, "BILLING EFFICIENCY", C.billing, rows, (m) => ({ w: m.billing, target: m.target.billing }), daysLeft);
   r = countBlock(ws, r, "EFFECTIVE CALLS", C.calls, rows, (m) => ({ w: m.calls, target: m.target.calls }), daysLeft);
   ws.getCell(r, 1).value = daysLeft
-    ? `DT = BTD ÷ ${daysLeft} working day(s) left this month (Mon–Sat). Exported ${new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila" })}.`
+    ? `DT (Billing Efficiency, Effective Calls) = BTD ÷ ${daysLeft} working day(s) left this month (Mon–Sat). Exported ${new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila" })}.`
     : `Exported ${new Date().toLocaleString("en-PH", { timeZone: "Asia/Manila" })}.`;
   ws.getCell(r, 1).font = { italic: true, size: 9, color: { argb: "FF666666" } };
 
   ws.getColumn(1).width = 24;
-  for (let c = 2; c <= 28; c++) ws.getColumn(c).width = c >= 11 ? 13 : 12;
+  for (let c = 2; c <= 10; c++) ws.getColumn(c).width = 12;
   ws.views = [{ state: "frozen", xSplit: 1 }];
 
   newBrandsSheet(wb, month, rows);
