@@ -2,33 +2,49 @@ import Link from "next/link";
 import { MonthPicker } from "@/components/month-picker";
 import { SyncButton } from "@/components/sync-button";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
-import { AUTO_SYNC_AFTER_MINUTES, NEW_BRANDS } from "@/lib/config";
+import { AUTO_SYNC_AFTER_MINUTES } from "@/lib/config";
 import { dateTime, num, peso, pct } from "@/lib/format";
-import { activeReps, getMonthlyMetrics, grandTotal, type RepMetrics } from "@/lib/metrics";
-import { monthRange, nowInManila, parsePeriod, periodLabel, WEEKS, ymString } from "@/lib/period";
+import { getMonthlyMetrics, grandTotal, type RepMetrics } from "@/lib/metrics";
+import { monthRange, nowInManila, parsePeriod, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 import { lastSuccessfulSync } from "@/lib/sync";
+import { cached } from "@/lib/cache";
 import { zohoConfigured } from "@/lib/zoho";
+
+const cachedLastSync = cached("last-sync-v1", lastSuccessfulSync);
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
   await requireRole("admin");
   const { year, month } = parsePeriod((await searchParams).ym);
-  const reps = await activeReps();
-  const metrics = await getMonthlyMetrics(year, month, reps.map((r) => r.id));
+  // one batched request for every tracker + one for the sync status, both at once
+  const [{ reps, metrics }, last] = await Promise.all([getMonthlyMetrics(year, month), cachedLastSync()]);
   const rows = reps.map((r) => ({ rep: r, m: metrics.get(r.id)! }));
   const total = grandTotal(rows.map((r) => r.m));
 
-  const last = await lastSuccessfulSync();
   const now = nowInManila();
   const cur = monthRange(now.year, now.month);
-  const stale = !last || Date.now() - last.syncedAt.getTime() > AUTO_SYNC_AFTER_MINUTES * 60_000;
+  const stale = !last || Date.now() - new Date(last.syncedAt).getTime() > AUTO_SYNC_AFTER_MINUTES * 60_000;
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Master Team Dashboard" subtitle={periodLabel(year, month)} action={<MonthPicker value={ymString(year, month)} />} />
+      <PageTitle title="Overview" period={{ year, month }} action={
+        <div className="flex items-center gap-2">
+          {/* plain link: the route returns the file as a download */}
+          <a
+            href={`/api/export/tst?ym=${ymString(year, month)}`}
+            className="inline-flex items-center gap-2 rounded-md bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground hover:bg-teal-800"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Export to Excel
+          </a>
+          <MonthPicker value={ymString(year, month)} />
+        </div>
+      } />
 
       <Card>
-        <CardHeader title="Zoho Books" description={zohoConfigured() ? "B2B invoices only · Void/Draft and packaging lines excluded" : "Zoho credentials not set in .env.local — sync is disabled"} />
+        <CardHeader title="Zoho Books" description={zohoConfigured() ? "B2B invoices only · Void/Draft excluded · packaging and ₱0 lines included" : "Zoho credentials not set in .env.local — sync is disabled"} />
         <div className="p-5">
           <SyncButton
             lastSynced={last ? dateTime(last.syncedAt) : null}
@@ -40,7 +56,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       </Card>
 
       <Card>
-        <CardHeader title="TST — Values, TLB, Billing Efficiency, Effective Calls" description="All reps side by side. Click a name for their full view." />
+        <CardHeader title="TST — all four trackers side by side" description="Click a name for that rep's full view. Export to Excel downloads this month in the TST sheet layout, with a New Brands sheet." />
         <div className="overflow-x-auto">
           <table className="data">
             <thead>
@@ -58,50 +74,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         </div>
       </Card>
 
-      <Card>
-        <CardHeader title="Values by week" />
-        <div className="overflow-x-auto">
-          <table className="data">
-            <thead><tr><th>Rep</th>{WEEKS.map((w) => <th key={w} className="num">{w} CMT</th>)}{WEEKS.map((w) => <th key={w + "a"} className="num">{w} Actual</th>)}<th className="num">Total</th></tr></thead>
-            <tbody>
-              {[...rows.map((r) => ({ name: r.rep.shortName, m: r.m, t: false })), { name: "Grand Total", m: total, t: true }].map(({ name, m, t }) => (
-                <tr key={name} className={t ? "total" : ""}>
-                  <td>{name}</td>
-                  {WEEKS.map((w) => <td key={w} className="num text-slate-500">{peso(m.cmt[w])}</td>)}
-                  {WEEKS.map((w) => <td key={w + "a"} className="num">{peso(m.values[w])}</td>)}
-                  <td className="num font-semibold">{peso(m.values.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="New Brands" description="Value billed this month vs target (per rep)" />
-        <div className="overflow-x-auto">
-          <table className="data">
-            <thead><tr><th>Rep</th>{NEW_BRANDS.map((b) => <th key={b} className="num">{b}</th>)}</tr></thead>
-            <tbody>
-              {[...rows.map((r) => ({ name: r.rep.shortName, m: r.m, t: false })), { name: "Grand Total", m: total, t: true }].map(({ name, m, t }) => (
-                <tr key={name} className={t ? "total" : ""}>
-                  <td>{name}</td>
-                  {NEW_BRANDS.map((b) => {
-                    const a = m.newBrands[b]?.total ?? 0;
-                    const tg = m.target.newBrands[b] ?? 0;
-                    return (
-                      <td key={b} className="num">
-                        {peso(a)}
-                        <div className="text-xs font-normal text-slate-400">{pct(a, tg)} of {peso(tg)}</div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 }

@@ -8,19 +8,21 @@ Next.js 16 + Neon Postgres + Drizzle + Auth.js. It replaces the B2B SALES TRACKE
 2. Fill in `.env.local`. It was copied from `.env.example`:
    - `DATABASE_URL`: the Neon string
    - `AUTH_SECRET`: run `npx auth secret`
-   - `ZOHO_*`: optional for now. Without them, the Sync button is disabled.
-3. Create the tables and seed the data:
+   - `ZOHO_*`: the Zoho Books API client. Set it up once with `npm run zoho:connect -- --url` (see `scripts/zoho-connect.ts`).
+3. Create the tables and load the data:
    ```bash
-   npm run db:push        # creates all tables in Neon
-   npm run db:seed:demo   # team accounts + aliases + fake invoices/calls/targets for this and last month
-   npm run dev            # http://localhost:3000
+   npm run db:push                  # creates all tables in Neon
+   npm run db:seed                  # team accounts + Zoho aliases
+   npm run sync -- 2026-11 2026-12  # invoices from Zoho Books
+   npm run import:tracker -- --apply  # targets, weekly CMT and Google Form calls from the Excel files
+   npm run dev                      # http://localhost:3000
    ```
 4. Sign in with an email from `scripts/people.local.json` and the `SEED_PASSWORD` from `.env.local`.
    - The real team list (names, work emails, Zoho tags) is kept **only on your computer** in `scripts/people.local.json`. Git ignores it, the same as `.env.local`.
    - On a new computer, copy `scripts/people.example.json` to `scripts/people.local.json` and fill it in. If the file is missing, the seed uses placeholder accounts.
    - `npm run db:seed -- --reset-passwords` sets every account's password to `SEED_PASSWORD`.
 
-`npm run db:seed` without `:demo` creates only the accounts and aliases. Demo rows use `DEMO-` ids and are replaced each time you re-run the script.
+There is no demo data: invoices come from Zoho, and targets, CMT and calls from the team's tracker and Google Form files (`scripts/import-tracker.ts`; run it without `--apply` first to see what it would change).
 
 ## Where things live
 

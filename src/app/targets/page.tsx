@@ -3,8 +3,8 @@ import { MonthPicker } from "@/components/month-picker";
 import { Button, Card, CardHeader, Input, PageTitle } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
 import { num, peso, pct } from "@/lib/format";
-import { activeReps, getMonthlyMetrics, grandTotal } from "@/lib/metrics";
-import { parsePeriod, periodLabel, quarterOf, ymString } from "@/lib/period";
+import { getMetrics, grandTotal } from "@/lib/metrics";
+import { parsePeriod, quarterOf, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 
 export default async function TargetsPage({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
@@ -13,18 +13,17 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
   const q = quarterOf(month);
   const qMonths = [3 * q - 2, 3 * q - 1, 3 * q];
 
-  const reps = await activeReps();
-  const ids = reps.map((r) => r.id);
-  const [metrics, ...quarter] = await Promise.all([
-    getMonthlyMetrics(year, month, ids),
-    ...qMonths.map((m) => getMonthlyMetrics(year, m, ids)),
-  ]);
+  // the whole quarter in one batched request
+  const { reps, byMonth } = await getMetrics(year, qMonths[0], qMonths[2]);
+  const metrics = byMonth.get(month)!;
+  const quarter = qMonths.map((m) => byMonth.get(m)!);
 
   return (
     <div className="space-y-6">
       <PageTitle
         title="Target management"
-        subtitle={`${periodLabel(year, month)} · Q${q} ${year}`}
+        period={{ year, month }}
+        subtitle={`Quarter: Q${q} ${year}`}
         action={<MonthPicker value={ymString(year, month)} />}
       />
 

@@ -1,26 +1,34 @@
-import { CallTable } from "@/components/call-table";
+import { Suspense } from "react";
+import { CallList } from "@/components/call-list";
 import { MonthPicker } from "@/components/month-picker";
-import { RepFilter } from "@/components/rep-filter";
-import { Card, PageTitle } from "@/components/ui";
-import { callsForMonth } from "@/lib/calls";
-import { activeReps } from "@/lib/metrics";
-import { parsePeriod, periodLabel, ymString } from "@/lib/period";
+import { parsePage } from "@/components/pager";
+import { RepFilterLoader } from "@/components/rep-filter-loader";
+import { CardSkeleton } from "@/components/skeleton";
+import { PageTitle } from "@/components/ui";
+import { parsePeriod, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 
-export default async function CallFeed({ searchParams }: { searchParams: Promise<{ ym?: string; rep?: string }> }) {
+export default async function CallFeed({ searchParams }: { searchParams: Promise<{ ym?: string; rep?: string; p?: string }> }) {
   await requireRole("admin");
   const sp = await searchParams;
   const { year, month } = parsePeriod(sp.ym);
-  const reps = await activeReps();
-  const rows = await callsForMonth(year, month, { userId: sp.rep ? Number(sp.rep) : undefined });
   return (
-    <div>
+    <div className="space-y-6">
       <PageTitle
         title="Call remarks feed"
-        subtitle={`${periodLabel(year, month)} · ${rows.length} calls`}
-        action={<div className="flex gap-2"><RepFilter reps={reps} value={sp.rep ?? ""} /><MonthPicker value={ymString(year, month)} /></div>}
+        period={{ year, month }}
+        action={
+          <div className="flex gap-2">
+            <Suspense fallback={<div className="h-9 w-48 animate-pulse rounded-md bg-slate-200" />}>
+              <RepFilterLoader value={sp.rep ?? ""} />
+            </Suspense>
+            <MonthPicker value={ymString(year, month)} />
+          </div>
+        }
       />
-      <Card><CallTable rows={rows} showRep /></Card>
+      <Suspense key={`${sp.ym}-${sp.rep}-${sp.p}`} fallback={<CardSkeleton rows={10} />}>
+        <CallList year={year} month={month} page={parsePage(sp.p)} userId={sp.rep ? Number(sp.rep) : undefined} showRep path="/admin/calls" query={sp} />
+      </Suspense>
     </div>
   );
 }

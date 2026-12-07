@@ -1,0 +1,17 @@
+import { loadRep, RepTitle } from "@/components/rep-dashboard";
+import { ActivityTable, NewBrandsTable } from "@/components/tracker";
+import { parsePeriod } from "@/lib/period";
+import { requireRole } from "@/lib/rbac";
+
+export default async function MyTlb({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
+  const user = await requireRole("rep");
+  const { year, month } = parsePeriod((await searchParams).ym);
+  const { m } = await loadRep(user.id, year, month);
+  return (
+    <div className="space-y-6">
+      <RepTitle title="TLB & New Brands" year={year} month={month} />
+      <ActivityTable m={m} rows={["tlb"]} title="Total Line Billed" description="Distinct products billed per invoice, added up per week. Packaging and ₱0 lines included, as in the sheet." />
+      <NewBrandsTable m={m} />
+    </div>
+  );
+}

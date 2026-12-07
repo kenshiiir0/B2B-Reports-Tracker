@@ -13,13 +13,24 @@ export const DROP_STATUSES = ["void", "draft", "pending_approval", "approved"];
 export const KEEP_CHANNEL = "B2B";
 export const SALESPERSON_PREFIX = "B2B |";
 
-/** Line items to drop so product counts stay accurate. */
-export const EXCLUDED_ITEM_PREFIXES = ["Packaging :"];
+/**
+ * Line items to drop (item-name prefixes). Empty: the TST sheet counts every line, including
+ * "Packaging :" and ₱0 lines (decided 2026-12-07). Add a prefix here to drop a line type again.
+ */
+export const EXCLUDED_ITEM_PREFIXES: string[] = [];
 
 /** New Brands matrix. Matching is case-insensitive "item name contains". */
 export const NEW_BRANDS = [
   "PazoGet", "IohexiGet", "MethoGet", "MyxiGet", "CefazoGet", "VancoGet", "Sevelamer", "Beltro",
 ] as const;
+
+/**
+ * Item-name fragments (case-insensitive) that count toward each New Brand, when the item name
+ * doesn't contain the brand name itself. Zoho sells Sevelamer as "SevelaMed" and "SevelaGet 800".
+ */
+export const BRAND_ALIASES: Partial<Record<(typeof NEW_BRANDS)[number], string[]>> = {
+  Sevelamer: ["sevela"],
+};
 
 export const STRETCH_FACTOR = 1.1;
 

@@ -1,38 +1,56 @@
-import { and, between, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, between, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db, s } from "@/db";
 import { peso } from "@/lib/format";
 import { monthRange } from "@/lib/period";
+import { cached } from "@/lib/cache";
+import { Pager, PAGE_SIZE } from "./pager";
 import { Badge, Card, CardHeader } from "./ui";
 
 const statusTone = (st: string) =>
   st === "paid" ? "green" : st === "overdue" ? "red" : st === "partially_paid" ? "amber" : "slate";
 
-/** userId: number = one rep, "unmapped" = invoices with no rep, undefined = everyone. */
-export async function InvoiceList({ year, month, userId, title = "Invoices" }: {
-  year: number; month: number; userId?: number | "unmapped"; title?: string;
-}) {
+/** One page of invoices + its line items (cached; see lib/cache.ts). */
+const loadInvoicePage = cached("invoice-page-v1", async (year: number, month: number, userId: number | "unmapped" | null, page: number) => {
   const { start, end } = monthRange(year, month);
-  const where: SQL[] = [between(s.invoices.invoiceDate, start, end)];
-  if (typeof userId === "number") where.push(eq(s.invoices.userId, userId));
-  if (userId === "unmapped") where.push(isNull(s.invoices.userId));
+  const parts: SQL[] = [between(s.invoices.invoiceDate, start, end)];
+  if (typeof userId === "number") parts.push(eq(s.invoices.userId, userId));
+  if (userId === "unmapped") parts.push(isNull(s.invoices.userId));
+  const where = and(...parts);
+  const order = [desc(s.invoices.invoiceDate), desc(s.invoices.invoiceNumber)];
+  const offset = (page - 1) * PAGE_SIZE;
 
   const d = db();
-  const rows = await d
-    .select({ inv: s.invoices, rep: s.users.shortName })
-    .from(s.invoices)
-    .leftJoin(s.users, eq(s.invoices.userId, s.users.id))
-    .where(and(...where))
-    .orderBy(desc(s.invoices.invoiceDate))
-    .limit(500);
+  const pageIds = d.select({ id: s.invoices.invoiceId }).from(s.invoices).where(where).orderBy(...order).limit(PAGE_SIZE).offset(offset);
+  const [[summary], rows, items] = await d.batch([
+    d.select({
+        n: sql<number>`count(*)::int`,
+        value: sql<string>`coalesce((select sum(${s.invoiceItems.itemTotal}) from ${s.invoiceItems} where ${inArray(s.invoiceItems.invoiceId, d.select({ id: s.invoices.invoiceId }).from(s.invoices).where(where))}), 0)`,
+      }).from(s.invoices).where(where),
+    d.select({ inv: s.invoices, rep: s.users.shortName })
+      .from(s.invoices).leftJoin(s.users, eq(s.invoices.userId, s.users.id))
+      .where(where).orderBy(...order).limit(PAGE_SIZE).offset(offset),
+    d.select().from(s.invoiceItems).where(inArray(s.invoiceItems.invoiceId, pageIds)),
+  ]);
+  return { summary, rows, items };
+});
 
-  const items = rows.length
-    ? await d.select().from(s.invoiceItems).where(inArray(s.invoiceItems.invoiceId, rows.map((r) => r.inv.invoiceId)))
-    : [];
+/**
+ * One page (50) of a month's invoices with their line items — fetched in a single request.
+ * userId: number = one rep, "unmapped" = invoices with no rep, undefined = everyone.
+ */
+export async function InvoiceList({ year, month, userId, title = "Invoices", page, path, query }: {
+  year: number; month: number; userId?: number | "unmapped"; title?: string;
+  page: number; path: string; query: Record<string, string | undefined>;
+}) {
+  const { summary, rows, items } = await loadInvoicePage(year, month, userId ?? null, page);
   const byInvoice = Map.groupBy(items, (i) => i.invoiceId);
 
   return (
     <Card>
-      <CardHeader title={title} description={`${rows.length} invoice(s). Click a row to see its line items.`} />
+      <CardHeader
+        title={title}
+        description={`${summary.n} invoice(s) · ${peso(Number(summary.value))} billed. Click a row to see its line items.`}
+      />
       <div className="divide-y divide-slate-100 text-sm">
         {rows.length === 0 && <p className="px-5 py-6 text-slate-500">No invoices for this period.</p>}
         {rows.map(({ inv, rep }) => {
@@ -70,6 +88,7 @@ export async function InvoiceList({ year, month, userId, title = "Invoices" }: {
           );
         })}
       </div>
+      <Pager page={page} total={summary.n} path={path} query={query} />
     </Card>
   );
 }

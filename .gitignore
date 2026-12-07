@@ -11,3 +11,6 @@ next-env.d.ts
 
 # real people list (names, work emails, Zoho tags)
 *.local.json
+
+# one-off analysis scripts (contain real names and figures)
+scripts/_*.ts

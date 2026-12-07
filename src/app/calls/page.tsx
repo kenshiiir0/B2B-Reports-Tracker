@@ -1,25 +1,30 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { CallTable } from "@/components/call-table";
-import { MonthPicker } from "@/components/month-picker";
-import { Button, Card, PageTitle } from "@/components/ui";
-import { callsForMonth } from "@/lib/calls";
-import { parsePeriod, periodLabel, ymString } from "@/lib/period";
+import { CallList } from "@/components/call-list";
+import { CallsFilter } from "@/components/calls-filter";
+import { parsePage } from "@/components/pager";
+import { loadRep, RepTitle } from "@/components/rep-dashboard";
+import { CardSkeleton } from "@/components/skeleton";
+import { ActivityTable } from "@/components/tracker";
+import { Button } from "@/components/ui";
+import { callsDescription } from "@/lib/metrics";
+import { parsePeriod } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 
-export default async function MyCalls({ searchParams }: { searchParams: Promise<{ ym?: string; logged?: string }> }) {
+export default async function EffectiveCalls({ searchParams }: { searchParams: Promise<{ ym?: string; logged?: string; p?: string; calls?: string }> }) {
   const user = await requireRole("rep");
   const sp = await searchParams;
   const { year, month } = parsePeriod(sp.ym);
-  const rows = await callsForMonth(year, month, { userId: user.id });
+  const allCalls = sp.calls === "all";
+  const { m } = await loadRep(user.id, year, month, { allCalls });
   return (
-    <div>
-      <PageTitle
-        title="My calls"
-        subtitle={`${periodLabel(year, month)} · ${rows.length} logged`}
-        action={<div className="flex gap-2"><MonthPicker value={ymString(year, month)} /><Link href="/calls/new"><Button>+ Log call</Button></Link></div>}
-      />
-      {sp.logged && <p className="mb-4 rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">Call saved.</p>}
-      <Card><CallTable rows={rows} /></Card>
+    <div className="space-y-6">
+      <RepTitle title="Effective Calls" year={year} month={month} filter={<CallsFilter all={allCalls} />} action={<Link href="/calls/new"><Button>+ Add call</Button></Link>} />
+      {sp.logged && <p className="rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">Call saved.</p>}
+      <ActivityTable m={m} rows={["calls"]} title={allCalls ? "All dial attempts by week" : "Effective calls by week"} description={`Calls logged this month. ${callsDescription(allCalls)}`} />
+      <Suspense key={`${sp.ym}-${sp.p}`} fallback={<CardSkeleton rows={10} />}>
+        <CallList year={year} month={month} page={parsePage(sp.p)} userId={user.id} path="/calls" query={{ ym: sp.ym, calls: sp.calls }} />
+      </Suspense>
     </div>
   );
 }

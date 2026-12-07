@@ -1,0 +1,16 @@
+import { loadRep, RepTitle } from "@/components/rep-dashboard";
+import { ValuesTable } from "@/components/tracker";
+import { parsePeriod } from "@/lib/period";
+import { requireRole } from "@/lib/rbac";
+
+export default async function MyValues({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
+  const user = await requireRole("rep");
+  const { year, month } = parsePeriod((await searchParams).ym);
+  const { m } = await loadRep(user.id, year, month);
+  return (
+    <div className="space-y-6">
+      <RepTitle title="Values" year={year} month={month} />
+      <ValuesTable m={m} editable year={year} month={month} />
+    </div>
+  );
+}

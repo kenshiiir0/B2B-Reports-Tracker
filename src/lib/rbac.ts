@@ -12,5 +12,5 @@ export async function requireRole(...roles: Role[]) {
 }
 
 export function homeFor(role: Role) {
-  return role === "admin" ? "/admin" : role === "hr" ? "/targets" : "/me";
+  return role === "admin" ? "/admin" : role === "hr" ? "/team/values" : "/me";
 }

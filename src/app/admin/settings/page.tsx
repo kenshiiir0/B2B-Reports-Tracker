@@ -1,22 +1,19 @@
 import { asc, desc, eq } from "drizzle-orm";
-import { addAlias, deleteAlias, setExcludeUnsuccessfulCalls, setUserActive } from "@/app/actions";
+import { addAlias, deleteAlias, setUserActive } from "@/app/actions";
 import { Badge, Button, Card, CardHeader, Input, PageTitle, Select } from "@/components/ui";
 import { db, s } from "@/db";
-import { UNSUCCESSFUL_OUTCOMES } from "@/lib/config";
 import { dateTime } from "@/lib/format";
 import { requireRole } from "@/lib/rbac";
-import { getSetting, SETTING_KEYS } from "@/lib/settings";
 
 export default async function SettingsPage() {
   const me = await requireRole("admin");
   const d = db();
-  const [users, aliases, syncs, exclude] = await Promise.all([
+  const [users, aliases, syncs] = await d.batch([
     d.select().from(s.users).orderBy(asc(s.users.id)),
     d.select({ a: s.userAliases, rep: s.users.shortName }).from(s.userAliases)
       .innerJoin(s.users, eq(s.userAliases.userId, s.users.id)).orderBy(asc(s.users.shortName)),
     d.select({ l: s.syncLogs, by: s.users.shortName }).from(s.syncLogs)
       .leftJoin(s.users, eq(s.syncLogs.triggeredBy, s.users.id)).orderBy(desc(s.syncLogs.syncedAt)).limit(25),
-    getSetting(SETTING_KEYS.excludeUnsuccessfulCalls, true),
   ]);
   const reps = users.filter((u) => u.role === "rep");
   const unmapped = [...new Set(syncs.flatMap((x) => x.l.unmappedSalespeople))].filter(
@@ -57,18 +54,6 @@ export default async function SettingsPage() {
             <Button>Add alias</Button>
           </form>
         </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="Effective Calls rule" />
-        <form action={setExcludeUnsuccessfulCalls} className="flex flex-wrap items-center gap-4 p-5 text-sm">
-          <span>
-            Exclude <b>{UNSUCCESSFUL_OUTCOMES.join(", ")}</b> from Effective Calls:{" "}
-            <Badge tone={exclude ? "green" : "slate"}>{exclude ? "Yes" : "No"}</Badge>
-          </span>
-          <input type="hidden" name="value" value={String(!exclude)} />
-          <Button variant="outline">{exclude ? "Count all dial attempts" : "Exclude unsuccessful calls"}</Button>
-        </form>
       </Card>
 
       <Card>

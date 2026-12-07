@@ -3,21 +3,32 @@ import { auth, signOut } from "@/auth";
 import { SidebarLinks } from "@/components/sidebar-links";
 
 // Each role only gets links to pages it is allowed to open (route access itself is enforced in auth.ts).
+const TEAM_TRACKERS = [
+  { href: "/team/values", label: "Values" },
+  { href: "/team/tlb", label: "TLB & New Brands" },
+  { href: "/team/billing", label: "Billing Efficiency" },
+  { href: "/team/calls", label: "Effective Calls" },
+];
+
 const LINKS = {
   rep: [
-    { href: "/me", label: "My Dashboard" },
-    { href: "/calls/new", label: "Log Call" },
-    { href: "/calls", label: "My Calls" },
+    { href: "/me", label: "Overview" },
+    { href: "/me/values", label: "Values" },
+    { href: "/me/tlb", label: "TLB & New Brands" },
+    { href: "/me/billing", label: "Billing Efficiency" },
+    { href: "/calls", label: "Effective Calls" }, // calls list + "Add call"
+    { href: "/me/invoices", label: "Invoices (Zoho)" },
   ],
-  hr: [{ href: "/targets", label: "Targets" }],
+  hr: [...TEAM_TRACKERS, { href: "/targets", label: "Targets" }],
   admin: [
-    { href: "/admin", label: "Team Dashboard" },
+    { href: "/admin", label: "Overview" },
+    ...TEAM_TRACKERS,
     { href: "/admin/invoices", label: "Invoices" },
     { href: "/admin/calls", label: "Call Feed" },
     { href: "/targets", label: "Targets" },
     { href: "/admin/settings", label: "Settings" },
   ],
-} as const;
+};
 
 export async function Nav() {
   const session = await auth();

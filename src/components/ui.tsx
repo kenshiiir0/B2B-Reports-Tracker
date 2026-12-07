@@ -1,5 +1,6 @@
 /** Small shadcn-style primitives. Swap for real shadcn/ui components later (`npx shadcn add ...`). */
 import type { ComponentProps, ReactNode } from "react";
+import { nowInManila, periodLabel } from "@/lib/period";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -77,11 +78,36 @@ export function Badge({ tone = "slate", children }: { tone?: "slate" | "green" |
   return <span className={cx("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
 }
 
-export function PageTitle({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
+/** Big month badge next to a page title: teal for the current month, amber for any other month. */
+export function MonthBadge({ year, month }: { year: number; month: number }) {
+  const now = nowInManila();
+  const current = now.year === year && now.month === month;
+  const past = year * 12 + month < now.year * 12 + now.month;
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-base font-semibold",
+        current ? "border-teal-200 bg-teal-50 text-teal-800" : "border-amber-300 bg-amber-50 text-amber-900",
+      )}
+    >
+      {periodLabel(year, month)}
+      <span className="text-xs font-medium uppercase tracking-wide opacity-70">
+        {current ? "this month" : past ? "past month" : "future month"}
+      </span>
+    </span>
+  );
+}
+
+export function PageTitle({ title, subtitle, period, action }: {
+  title: string; subtitle?: ReactNode; period?: { year: number; month: number }; action?: ReactNode;
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {period && <MonthBadge {...period} />}
+        </div>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {action}

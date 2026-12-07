@@ -1,6 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
+import { DATA_TAG } from "@/lib/cache";
 import { AUTO_SYNC_AFTER_MINUTES } from "@/lib/config";
 import { monthRange, nowInManila } from "@/lib/period";
 import { lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
@@ -41,6 +43,7 @@ export async function POST(req: Request) {
     const result = await syncZohoInvoices({
       start, end, triggeredBy: session.user.userId, mode: parsed.data.auto ? "auto" : "manual",
     });
+    revalidateTag(DATA_TAG, { expire: 0 }); // new invoices: the next page load reads fresh numbers
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Sync failed" }, { status: 500 });

@@ -2,7 +2,7 @@ import { dateTime } from "@/lib/format";
 import { UNSUCCESSFUL_OUTCOMES } from "@/lib/config";
 import { Badge } from "./ui";
 
-type Row = { id: number; loggedAt: Date; weekBucket: string; hospitalName: string; outcome: string; remarks: string | null; rep?: string | null };
+type Row = { id: number; loggedAt: Date | string; weekBucket: string; hospitalName: string; outcome: string; remarks: string | null; rep?: string | null };
 
 export function CallTable({ rows, showRep }: { rows: Row[]; showRep?: boolean }) {
   if (rows.length === 0) return <p className="px-5 py-6 text-sm text-slate-500">No calls logged for this period.</p>;

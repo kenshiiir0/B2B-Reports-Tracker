@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { DATA_TAG } from "@/lib/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -9,7 +10,6 @@ import { callOutcomes } from "@/db/schema";
 import { NEW_BRANDS } from "@/lib/config";
 import { nowInManila, quarterOf, weekBucketForDay, WEEKS } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
-import { setSetting, SETTING_KEYS } from "@/lib/settings";
 import { reassignByAlias } from "@/lib/sync";
 
 const money = (v: FormDataEntryValue | null) => {
@@ -53,6 +53,7 @@ export async function logCall(formData: FormData) {
     outcome: data.outcome,
     remarks: data.remarks ?? null,
   });
+  updateTag(DATA_TAG);
   revalidatePath("/calls");
   revalidatePath("/me");
   redirect("/calls?logged=1");
@@ -73,6 +74,7 @@ export async function saveCommitments(formData: FormData) {
         set: { amount, updatedAt: new Date() },
       });
   }
+  updateTag(DATA_TAG);
   revalidatePath("/me");
 }
 
@@ -100,6 +102,7 @@ export async function saveTargets(formData: FormData) {
       .values({ userId: uid, year, month, quarter: quarterOf(month), ...row })
       .onConflictDoUpdate({ target: [s.targets.userId, s.targets.year, s.targets.month], set: row });
   }
+  updateTag(DATA_TAG);
   revalidatePath("/targets");
   revalidatePath("/admin");
 }
@@ -118,6 +121,7 @@ export async function copyTargetsFromPreviousMonth(formData: FormData) {
       billingEffTarget: t.billingEffTarget, callsTarget: t.callsTarget, newBrandsTargets: t.newBrandsTargets,
     }).onConflictDoNothing();
   }
+  updateTag(DATA_TAG);
   revalidatePath("/targets");
 }
 
@@ -130,12 +134,14 @@ export async function addAlias(formData: FormData) {
   await db().insert(s.userAliases).values({ zohoName, userId })
     .onConflictDoUpdate({ target: s.userAliases.zohoName, set: { userId } });
   await reassignByAlias(zohoName, userId);
+  updateTag(DATA_TAG);
   revalidatePath("/admin/settings");
 }
 
 export async function deleteAlias(formData: FormData) {
   await requireRole("admin");
   await db().delete(s.userAliases).where(eq(s.userAliases.id, Number(formData.get("id"))));
+  updateTag(DATA_TAG);
   revalidatePath("/admin/settings");
 }
 
@@ -144,11 +150,7 @@ export async function setUserActive(formData: FormData) {
   const id = Number(formData.get("id"));
   if (id === me.id) return; // don't lock yourself out
   await db().update(s.users).set({ isActive: formData.get("active") === "true" }).where(eq(s.users.id, id));
+  updateTag(DATA_TAG);
   revalidatePath("/admin/settings");
 }
 
-export async function setExcludeUnsuccessfulCalls(formData: FormData) {
-  await requireRole("admin");
-  await setSetting(SETTING_KEYS.excludeUnsuccessfulCalls, formData.get("value") === "true");
-  revalidatePath("/", "layout");
-}

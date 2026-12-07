@@ -61,12 +61,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const role = auth?.user?.role;
       if (!role) return false; // -> redirect to /login
       let ok = true;
-      if (path.startsWith("/admin") || path.startsWith("/api/zoho")) ok = role === "admin";
-      else if (path.startsWith("/targets")) ok = role === "admin" || role === "hr";
+      if (path.startsWith("/admin") || path.startsWith("/api/zoho") || path.startsWith("/api/export")) ok = role === "admin";
+      else if (path.startsWith("/targets") || path.startsWith("/team")) ok = role === "admin" || role === "hr";
       else if (path.startsWith("/me") || path.startsWith("/calls")) ok = role === "rep";
       if (ok) return true;
       if (path.startsWith("/api/")) return Response.json({ error: "Forbidden" }, { status: 403 });
-      const home = role === "admin" ? "/admin" : role === "hr" ? "/targets" : "/me";
+      const home = role === "admin" ? "/admin" : role === "hr" ? "/team/values" : "/me";
       return Response.redirect(new URL(home, request.nextUrl));
     },
   },

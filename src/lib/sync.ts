@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { db, s } from "@/db";
 import {
-  DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
+  BRAND_ALIASES, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
 } from "./config";
 import { weekBucketForDate } from "./period";
 import { getInvoice, listInvoices, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
@@ -42,14 +42,14 @@ function keepFromSummary(inv: ZohoInvoiceSummary) {
   return isB2BSalesperson(inv.salesperson_name);
 }
 
-function keepLine(li: { name: string; item_total: number }) {
-  if (!li.item_total || Number(li.item_total) === 0) return false;
+/** ₱0 lines are kept: the sheet counts them. */
+function keepLine(li: { name: string }) {
   return !EXCLUDED_ITEM_PREFIXES.some((p) => li.name?.trim().toLowerCase().startsWith(p.toLowerCase()));
 }
 
 export function brandFor(itemName: string): string | null {
   const n = itemName.toLowerCase();
-  return NEW_BRANDS.find((b) => n.includes(b.toLowerCase())) ?? null;
+  return NEW_BRANDS.find((b) => [b.toLowerCase(), ...(BRAND_ALIASES[b] ?? [])].some((k) => n.includes(k))) ?? null;
 }
 
 async function aliasMap() {
@@ -74,13 +74,15 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R
 
 /**
  * Pull invoices dated in [start, end] from Zoho Books, apply the B2B cleanup rules and upsert into Neon.
- * Invoices whose last_modified_time hasn't changed are not re-fetched (incremental).
+ * Invoices whose last_modified_time hasn't changed are not re-fetched (incremental), unless `full`
+ * is set: use that after changing a cleanup rule, so stored invoices are rebuilt with it.
  */
 export async function syncZohoInvoices(opts: {
   start: string;
   end: string;
   triggeredBy: number | null;
   mode: "manual" | "auto" | "cli";
+  full?: boolean;
 }): Promise<SyncResult> {
   const d = db();
   const [log] = await d
@@ -103,9 +105,9 @@ export async function syncZohoInvoices(opts: {
           .where(inArray(s.invoices.invoiceId, candidates.map((c) => c.invoice_id)))
       : [];
     const known = new Map(existing.map((e) => [e.id, e.lm?.getTime()]));
-    const changed = candidates.filter(
-      (c) => known.get(c.invoice_id) !== new Date(c.last_modified_time).getTime(),
-    );
+    const changed = opts.full
+      ? candidates
+      : candidates.filter((c) => known.get(c.invoice_id) !== new Date(c.last_modified_time).getTime());
 
     const unmapped = new Set<string>();
     let upserted = 0;

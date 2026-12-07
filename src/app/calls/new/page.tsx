@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { logCall } from "@/app/actions";
 import { CallForm } from "@/components/call-form";
@@ -13,7 +14,7 @@ export default async function NewCallPage() {
     .orderBy(asc(s.customers.customerName));
   return (
     <div className="mx-auto max-w-xl">
-      <PageTitle title="Log a call" subtitle="Replaces the Sales Google Form" />
+      <PageTitle title="Add a call" subtitle={<Link href="/calls" className="text-brand hover:underline">← Back to Effective Calls</Link>} />
       <Card className="p-6"><CallForm customers={customers} action={logCall} /></Card>
     </div>
   );

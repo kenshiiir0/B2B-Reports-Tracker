@@ -1,25 +1,35 @@
+import { Suspense } from "react";
 import { InvoiceList } from "@/components/invoice-list";
 import { MonthPicker } from "@/components/month-picker";
-import { RepFilter } from "@/components/rep-filter";
+import { parsePage } from "@/components/pager";
+import { RepFilterLoader } from "@/components/rep-filter-loader";
+import { CardSkeleton } from "@/components/skeleton";
 import { PageTitle } from "@/components/ui";
-import { activeReps } from "@/lib/metrics";
-import { parsePeriod, periodLabel, ymString } from "@/lib/period";
+import { parsePeriod, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 
-export default async function AdminInvoices({ searchParams }: { searchParams: Promise<{ ym?: string; rep?: string }> }) {
+export default async function AdminInvoices({ searchParams }: { searchParams: Promise<{ ym?: string; rep?: string; p?: string }> }) {
   await requireRole("admin");
   const sp = await searchParams;
   const { year, month } = parsePeriod(sp.ym);
-  const reps = await activeReps();
   const userId = sp.rep === "unmapped" ? "unmapped" : sp.rep ? Number(sp.rep) : undefined;
   return (
     <div className="space-y-6">
       <PageTitle
         title="Invoice drill-down"
-        subtitle={periodLabel(year, month)}
-        action={<div className="flex gap-2"><RepFilter reps={reps} value={sp.rep ?? ""} extra={[{ value: "unmapped", label: "⚠ Unmapped sales person" }]} /><MonthPicker value={ymString(year, month)} /></div>}
+        period={{ year, month }}
+        action={
+          <div className="flex gap-2">
+            <Suspense fallback={<div className="h-9 w-48 animate-pulse rounded-md bg-slate-200" />}>
+              <RepFilterLoader value={sp.rep ?? ""} extra={[{ value: "unmapped", label: "⚠ Unmapped sales person" }]} />
+            </Suspense>
+            <MonthPicker value={ymString(year, month)} />
+          </div>
+        }
       />
-      <InvoiceList year={year} month={month} userId={userId} />
+      <Suspense key={`${sp.ym}-${sp.rep}-${sp.p}`} fallback={<CardSkeleton rows={10} />}>
+        <InvoiceList year={year} month={month} userId={userId} page={parsePage(sp.p)} path="/admin/invoices" query={sp} />
+      </Suspense>
     </div>
   );
 }

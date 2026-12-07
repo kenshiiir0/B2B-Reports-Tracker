@@ -1,20 +1,25 @@
+import Link from "next/link";
 import { saveCommitments } from "@/app/actions";
 import type { RepMetrics, Weekly } from "@/lib/metrics";
 import { num, peso, pct } from "@/lib/format";
 import { WEEKS } from "@/lib/period";
 import { Button, Card, CardHeader, Input, Progress } from "./ui";
 
-export function KpiCards({ m }: { m: RepMetrics }) {
+export type TrackerLinks = { values: string; tlb: string; billing: string; calls: string };
+
+/** Four KPI tiles. With `links`, each tile opens that tracker's page. */
+export function KpiCards({ m, links }: { m: RepMetrics; links?: TrackerLinks }) {
   const items = [
-    { label: "Values", actual: m.values.total, target: m.target.values, fmt: peso, sub: `Stretch 1.1: ${peso(m.target.stretch)}` },
-    { label: "TLB (lines billed)", actual: m.tlb.total, target: m.target.tlb, fmt: num },
-    { label: "Billing Efficiency", actual: m.billing.total, target: m.target.billing, fmt: num, sub: "unique billed customers" },
-    { label: "Effective Calls", actual: m.calls.total, target: m.target.calls, fmt: num },
+    { label: "Values", actual: m.values.total, target: m.target.values, fmt: peso, sub: `Stretch 1.1: ${peso(m.target.stretch)}`, href: links?.values },
+    { label: "TLB (lines billed)", actual: m.tlb.total, target: m.target.tlb, fmt: num, href: links?.tlb },
+    { label: "Billing Efficiency", actual: m.billing.total, target: m.target.billing, fmt: num, sub: "unique billed customers", href: links?.billing },
+    { label: "Effective Calls", actual: m.calls.total, target: m.target.calls, fmt: num, href: links?.calls },
   ];
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((k) => (
-        <Card key={k.label} className="p-5">
+      {items.map((k) => {
+        const card = (
+        <Card className={`h-full p-5${k.href ? " transition hover:border-teal-300 hover:shadow" : ""}`}>
           <p className="text-sm text-slate-500">{k.label}</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{k.fmt(k.actual)}</p>
           <p className="mb-3 mt-0.5 text-xs text-slate-500">
@@ -23,7 +28,9 @@ export function KpiCards({ m }: { m: RepMetrics }) {
           <Progress actual={k.actual} target={k.target} />
           {k.sub && <p className="mt-2 text-xs text-slate-400">{k.sub}</p>}
         </Card>
-      ))}
+        );
+        return k.href ? <Link key={k.label} href={k.href}>{card}</Link> : <div key={k.label}>{card}</div>;
+      })}
     </div>
   );
 }
@@ -33,7 +40,7 @@ export function ValuesTable({ m, editable, year, month }: { m: RepMetrics; edita
   const btd = Math.max(0, m.target.values - m.values.total);
   return (
     <Card>
-      <CardHeader title="1. Values" description="Sum of billed line totals (net of VAT, voids excluded)" />
+      <CardHeader title="Values vs commitments" description="Sum of billed line totals (net of VAT, voids excluded)" />
       <div className="grid gap-6 p-5 lg:grid-cols-[1fr_260px]">
         <form action={saveCommitments}>
           <input type="hidden" name="year" value={year} />
@@ -97,19 +104,23 @@ export function WeeklyRow({ label, w, target, fmt = num }: { label: string; w: W
   );
 }
 
-export function ActivityTable({ m }: { m: RepMetrics }) {
+/** One card with a weekly table; `rows` picks which trackers to show. */
+export function ActivityTable({ m, rows = ["values", "tlb", "billing", "calls"], title = "All four trackers by week", description = "Weekly W1–W4. Billing month total = unique customers across the month." }: {
+  m: RepMetrics; rows?: ("values" | "tlb" | "billing" | "calls")[]; title?: string; description?: string;
+}) {
   return (
     <Card>
-      <CardHeader title="2–4. TLB, Billing Efficiency, Effective Calls" description="Weekly W1–W4. Billing total = unique customers across the month." />
+      <CardHeader title={title} description={description} />
       <div className="overflow-x-auto">
         <table className="data">
           <thead>
             <tr><th>Tracker</th>{WEEKS.map((w) => <th key={w} className="num">{w}</th>)}<th className="num">Month</th><th className="num">Target</th><th className="num">%</th></tr>
           </thead>
           <tbody>
-            <WeeklyRow label="TLB" w={m.tlb} target={m.target.tlb} />
-            <WeeklyRow label="Billing Efficiency" w={m.billing} target={m.target.billing} />
-            <WeeklyRow label="Effective Calls" w={m.calls} target={m.target.calls} />
+            {rows.includes("values") && <WeeklyRow label="Values" w={m.values} target={m.target.values} fmt={peso} />}
+            {rows.includes("tlb") && <WeeklyRow label="TLB" w={m.tlb} target={m.target.tlb} />}
+            {rows.includes("billing") && <WeeklyRow label="Billing Efficiency" w={m.billing} target={m.target.billing} />}
+            {rows.includes("calls") && <WeeklyRow label="Effective Calls" w={m.calls} target={m.target.calls} />}
           </tbody>
         </table>
       </div>
