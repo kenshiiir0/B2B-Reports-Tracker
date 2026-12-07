@@ -1,47 +1,31 @@
-import Link from "next/link";
 import { saveCommitments } from "@/app/actions";
 import type { RepMetrics, Weekly } from "@/lib/metrics";
 import { num, peso, pct } from "@/lib/format";
 import { WEEKS } from "@/lib/period";
-import { Button, Card, CardHeader, Input, Progress } from "./ui";
+import { StatGrid, StatTile } from "./stat";
+import { Button, Card, CardHeader, Input } from "./ui";
 
 export type TrackerLinks = { values: string; tlb: string; billing: string; calls: string };
 
-/** Four KPI tiles. With `links`, each tile opens that tracker's page. */
-export function KpiCards({ m, links }: { m: RepMetrics; links?: TrackerLinks }) {
-  const items = [
-    { label: "Revenue", actual: m.values.total, target: m.target.values, fmt: peso, sub: `Stretch 1.1: ${peso(m.target.stretch)}`, href: links?.values },
-    { label: "TLB (lines billed)", actual: m.tlb.total, target: m.target.tlb, fmt: num, href: links?.tlb },
-    { label: "Billing Efficiency", actual: m.billing.total, target: m.target.billing, fmt: num, sub: "unique billed customers", href: links?.billing },
-    { label: "Effective Calls", actual: m.calls.total, target: m.target.calls, fmt: num, href: links?.calls },
-  ];
+/** Four KPI tiles with the on-pace check. With `links`, each tile opens that tracker's page. */
+export function KpiCards({ m, links, pace }: { m: RepMetrics; links?: TrackerLinks; pace?: number }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((k) => {
-        const card = (
-        <Card className={`h-full p-5${k.href ? " transition hover:border-teal-300 hover:shadow" : ""}`}>
-          <p className="text-sm text-slate-500">{k.label}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{k.fmt(k.actual)}</p>
-          <p className="mb-3 mt-0.5 text-xs text-slate-500">
-            of {k.fmt(k.target)} target · <span className="font-medium text-slate-700">{pct(k.actual, k.target)}</span>
-          </p>
-          <Progress actual={k.actual} target={k.target} />
-          {k.sub && <p className="mt-2 text-xs text-slate-400">{k.sub}</p>}
-        </Card>
-        );
-        return k.href ? <Link key={k.label} href={k.href}>{card}</Link> : <div key={k.label}>{card}</div>;
-      })}
-    </div>
+    <StatGrid>
+      <StatTile label="Revenue" icon="revenue" actual={m.values.total} target={m.target.values} fmt={peso} pace={pace} href={links?.values} sub={`1.1 stretch: ${peso(m.target.stretch)}`} />
+      <StatTile label="TLB" icon="tlb" actual={m.tlb.total} target={m.target.tlb} fmt={num} pace={pace} href={links?.tlb} sub="distinct items billed" />
+      <StatTile label="Billing Efficiency" icon="billing" actual={m.billing.total} target={m.target.billing} fmt={num} pace={pace} href={links?.billing} sub="distinct customers billed" />
+      <StatTile label="Effective Calls" icon="calls" actual={m.calls.total} target={m.target.calls} fmt={num} pace={pace} href={links?.calls} sub="distinct customers called" />
+    </StatGrid>
   );
 }
 
 /** Values tracker: CMT vs actual per week, BTD and achievement. */
-export function ValuesTable({ m, editable, year, month }: { m: RepMetrics; editable?: boolean; year: number; month: number }) {
+export function ValuesTable({ m, editable, year, month, stats = true }: { m: RepMetrics; editable?: boolean; year: number; month: number; stats?: boolean }) {
   const btd = Math.max(0, m.target.values - m.values.total);
   return (
     <Card>
       <CardHeader title="Revenue vs commitments" description="Sum of billed line totals (net of VAT, voids excluded)" />
-      <div className="grid gap-6 p-5 lg:grid-cols-[1fr_260px]">
+      <div className={stats ? "grid gap-6 p-5 lg:grid-cols-[1fr_260px]" : "p-5"}>
         <form action={saveCommitments}>
           <input type="hidden" name="year" value={year} />
           <input type="hidden" name="month" value={month} />
@@ -70,14 +54,14 @@ export function ValuesTable({ m, editable, year, month }: { m: RepMetrics; edita
           </table>
           {editable && <div className="mt-3 text-right"><Button variant="outline">Save commitments</Button></div>}
         </form>
-        <dl className="space-y-3 text-sm">
+        {stats && <dl className="space-y-3 text-sm">
           <Stat label="Monthly target" value={peso(m.target.values)} />
           <Stat label="1.1 stretch target" value={peso(m.target.stretch)} />
           <Stat label="Achieved" value={peso(m.values.total)} />
           <Stat label="Balance to do (BTD)" value={peso(btd)} strong />
           <Stat label="% achievement" value={pct(m.values.total, m.target.values)} strong />
           <Stat label="% of stretch" value={pct(m.values.total, m.target.stretch)} />
-        </dl>
+        </dl>}
       </div>
     </Card>
   );

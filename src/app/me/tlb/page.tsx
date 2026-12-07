@@ -1,4 +1,4 @@
-import { loadRep, RepTitle } from "@/components/rep-dashboard";
+import { loadRep, RepTitle, RepTrackerSummary } from "@/components/rep-dashboard";
 import { ActivityTable, NewBrandsTable } from "@/components/tracker";
 import { parsePeriod } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
@@ -10,6 +10,7 @@ export default async function MyTlb({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-6">
       <RepTitle title="TLB & New Brands" year={year} month={month} />
+      <RepTrackerSummary label="TLB" icon="tlb" actual={m.tlb.total} target={m.target.tlb} year={year} month={month} />
       <ActivityTable m={m} rows={["tlb"]} title="Total Line Billed" description="Distinct items billed each week; the month counts an item once. Packaging and ₱0 lines included, as in the sheet." />
       <NewBrandsTable m={m} />
     </div>

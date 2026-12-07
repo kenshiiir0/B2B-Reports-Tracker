@@ -22,7 +22,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Settings" />
+      <PageTitle title="Settings" eyebrow="Setup" subtitle="Zoho sales person mapping, user accounts and sync history." />
 
       <Card>
         <CardHeader title="Zoho sales person → rep" description="Invoices are assigned to a rep by the Zoho “Sales Person” value. Adding an alias also re-assigns existing unmapped invoices." />

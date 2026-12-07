@@ -1,5 +1,5 @@
 import { CallsFilter } from "@/components/calls-filter";
-import { TeamTitle, loadTeam } from "@/components/team";
+import { TeamSummary, TeamTitle, loadTeam } from "@/components/team";
 import { CountTst } from "@/components/tst";
 import { callsDescription } from "@/lib/metrics";
 import { workingDaysLeft } from "@/lib/period";
@@ -10,6 +10,7 @@ export default async function TeamCalls({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-6">
       <TeamTitle title="Effective Calls" year={year} month={month} filter={<CallsFilter all={allCalls} />} />
+      <TeamSummary label="effective calls" icon="calls" rows={rows} total={total} pick={(m) => m.calls} target={(m) => m.target.calls} year={year} month={month} />
       <CountTst
         title={allCalls ? "EFFECTIVE CALLS (ALL DIAL ATTEMPTS)" : "EFFECTIVE CALLS"} tone="calls"
         rows={rows} total={total} daysLeft={workingDaysLeft(year, month)}

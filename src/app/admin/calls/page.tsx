@@ -14,7 +14,7 @@ export default async function CallFeed({ searchParams }: { searchParams: Promise
   const { year, month } = parsePeriod(sp.ym);
   return (
     <div className="space-y-6">
-      <PageTitle
+      <PageTitle eyebrow="Records"
         title="Call remarks feed"
         period={{ year, month }}
         action={

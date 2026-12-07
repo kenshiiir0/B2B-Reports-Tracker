@@ -1,4 +1,4 @@
-import { RepName, TeamTitle, loadTeam } from "@/components/team";
+import { RepName, TeamSummary, TeamTitle, loadTeam } from "@/components/team";
 import { CountTst } from "@/components/tst";
 import { Card, CardHeader } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
@@ -11,6 +11,7 @@ export default async function TeamTlb({ searchParams }: { searchParams: Promise<
   return (
     <div className="space-y-6">
       <TeamTitle title="TLB & New Brands" year={year} month={month} />
+      <TeamSummary label="TLB" icon="tlb" rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb} year={year} month={month} />
       <CountTst
         title="TLB" tone="tlb" rows={rows} total={total} daysLeft={workingDaysLeft(year, month)}
         pick={(m) => m.tlb} target={(m) => m.target.tlb}

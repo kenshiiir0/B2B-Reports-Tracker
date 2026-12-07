@@ -20,7 +20,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-6">
-      <PageTitle
+      <PageTitle eyebrow="Setup"
         title="Target management"
         period={{ year, month }}
         subtitle={`Quarter: Q${q} ${year}`}

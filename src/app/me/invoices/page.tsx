@@ -13,7 +13,7 @@ export default async function MyInvoices({ searchParams }: { searchParams: Promi
   const { year, month } = parsePeriod(sp.ym);
   return (
     <div className="space-y-6">
-      <RepTitle title="Invoices (Zoho Books)" year={year} month={month} />
+      <RepTitle title="Invoices (Zoho Books)" eyebrow="Records" year={year} month={month} />
       <Suspense key={`${sp.ym}-${sp.p}`} fallback={<CardSkeleton rows={8} />}>
         <InvoiceList year={year} month={month} userId={user.id} title="My invoices" page={parsePage(sp.p)} path="/me/invoices" query={sp} />
       </Suspense>

@@ -15,7 +15,7 @@ export default async function AdminInvoices({ searchParams }: { searchParams: Pr
   const userId = sp.rep === "unmapped" ? "unmapped" : sp.rep ? Number(sp.rep) : undefined;
   return (
     <div className="space-y-6">
-      <PageTitle
+      <PageTitle eyebrow="Records"
         title="Invoice drill-down"
         period={{ year, month }}
         action={

@@ -3,9 +3,10 @@ import { SyncButton } from "@/components/sync-button";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
 import { AUTO_SYNC_AFTER_MINUTES } from "@/lib/config";
 import { CountTst, RevenueTst } from "@/components/tst";
-import { dateTime } from "@/lib/format";
+import { StatGrid, StatTile } from "@/components/stat";
+import { dateTime, num, peso } from "@/lib/format";
 import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
-import { monthRange, nowInManila, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
+import { monthPace, monthRange, nowInManila, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
 import { lastSuccessfulSync } from "@/lib/sync";
 import { cached } from "@/lib/cache";
@@ -22,6 +23,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const ym = ymString(year, month);
   const rows = reps.map((r) => ({ id: r.id, name: r.shortName, href: `/admin/reps/${r.id}?ym=${ym}`, m: metrics.get(r.id)! }));
   const daysLeft = workingDaysLeft(year, month);
+  const pace = monthPace(year, month);
   const total = grandTotal(rows.map((r) => r.m));
 
   const now = nowInManila();
@@ -30,7 +32,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-6">
-      <PageTitle title="Overview" period={{ year, month }} action={
+      <PageTitle title="Overview" eyebrow="Admin" period={{ year, month }} subtitle="The whole B2B team this month: each tile opens that tracker." action={
         <div className="flex items-center gap-2">
           {/* plain link: the route returns the file as a download */}
           <a
@@ -46,9 +48,16 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         </div>
       } />
 
+      <StatGrid>
+        <StatTile label="Revenue" icon="revenue" actual={total.values.total} target={total.target.values} fmt={peso} pace={pace} href={`/team/values?ym=${ym}`} />
+        <StatTile label="TLB" icon="tlb" actual={total.tlb.total} target={total.target.tlb} fmt={num} pace={pace} href={`/team/tlb?ym=${ym}`} />
+        <StatTile label="Billing Efficiency" icon="billing" actual={total.billing.total} target={total.target.billing} fmt={num} pace={pace} href={`/team/billing?ym=${ym}`} />
+        <StatTile label="Effective Calls" icon="calls" actual={total.calls.total} target={total.target.calls} fmt={num} pace={pace} href={`/team/calls?ym=${ym}`} />
+      </StatGrid>
+
       <Card>
-        <CardHeader title="Zoho Books" description={zohoConfigured() ? "B2B invoices only · Void/Draft excluded · packaging and ₱0 lines included" : "Zoho credentials not set in .env.local — sync is disabled"} />
-        <div className="p-5">
+        <CardHeader title="Zoho Books sync" description={zohoConfigured() ? "B2B invoices only · Void/Draft excluded · packaging and ₱0 lines included" : "Zoho credentials not set in .env.local — sync is disabled"} />
+        <div className="px-5 py-4">
           <SyncButton
             lastSynced={last ? dateTime(last.syncedAt) : null}
             defaultStart={cur.start}
@@ -58,9 +67,12 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         </div>
       </Card>
 
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-slate-900">{MON[month - 1]}_TST</h2>
-        <p className="text-sm text-slate-500">Same blocks, columns and rows as the {MON[month - 1]}_TST sheet. Click a name for that rep&apos;s full view.</p>
+      <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
+        <div>
+          <p className="text-xs font-semibold tracking-wider text-teal-700 uppercase">Same layout as the sheet</p>
+          <h2 className="text-xl font-bold text-slate-900">{MON[month - 1]}_TST</h2>
+        </div>
+        <p className="text-sm text-slate-500">Click a name for that rep&apos;s full view.</p>
       </div>
       <RevenueTst rows={rows} total={total} />
       <CountTst title="TLB" tone="tlb" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.tlb} target={(m) => m.target.tlb} />

@@ -1,4 +1,4 @@
-import { loadRep, RepTitle } from "@/components/rep-dashboard";
+import { loadRep, RepTitle, RepTrackerSummary } from "@/components/rep-dashboard";
 import { ActivityTable } from "@/components/tracker";
 import { Card, CardHeader } from "@/components/ui";
 import { billedCustomers } from "@/lib/billing";
@@ -14,6 +14,7 @@ export default async function MyBilling({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-6">
       <RepTitle title="Billing Efficiency" year={year} month={month} />
+      <RepTrackerSummary label="Billing Efficiency" icon="billing" actual={m.billing.total} target={m.target.billing} year={year} month={month} />
       <ActivityTable m={m} rows={["billing"]} title="Unique billed customers" description="Weekly counts; the month total counts each customer once." />
       <Card>
         <CardHeader title={`Customers billed (${customers.length})`} description="Each invoice is listed under Invoices (Zoho) in the sidebar." />

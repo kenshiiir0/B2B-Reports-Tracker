@@ -14,15 +14,18 @@ table.data {
   @apply w-full text-sm;
 }
 table.data th {
-  @apply bg-slate-100 px-3 py-2 text-left font-medium text-slate-600 whitespace-nowrap;
+  @apply border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase whitespace-nowrap;
 }
 table.data td {
-  @apply border-t border-slate-100 px-3 py-2 whitespace-nowrap;
+  @apply border-t border-slate-100 px-3 py-2.5 whitespace-nowrap text-slate-700;
+}
+table.data tbody tr:hover td {
+  @apply bg-slate-50/70;
 }
 table.data td.num,
 table.data th.num {
   @apply text-right tabular-nums;
 }
 table.data tr.total td {
-  @apply bg-slate-50 font-semibold;
+  @apply border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900;
 }

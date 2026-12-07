@@ -10,9 +10,9 @@ export function Card({ className, ...p }: ComponentProps<"div">) {
 
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
       <div>
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {action}
@@ -86,7 +86,7 @@ export function MonthBadge({ year, month }: { year: number; month: number }) {
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-base font-semibold",
+        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold",
         current ? "border-teal-200 bg-teal-50 text-teal-800" : "border-amber-300 bg-amber-50 text-amber-900",
       )}
     >
@@ -98,14 +98,16 @@ export function MonthBadge({ year, month }: { year: number; month: number }) {
   );
 }
 
-export function PageTitle({ title, subtitle, period, action }: {
-  title: string; subtitle?: ReactNode; period?: { year: number; month: number }; action?: ReactNode;
+/** Page header: small section label (matches the sidebar group), title, month badge, subtitle, actions on the right. */
+export function PageTitle({ title, subtitle, period, action, eyebrow }: {
+  title: string; subtitle?: ReactNode; period?: { year: number; month: number }; action?: ReactNode; eyebrow?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-2 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
       <div>
+        {eyebrow && <p className="mb-1 text-xs font-semibold tracking-wider text-teal-700 uppercase">{eyebrow}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-[26px] font-bold tracking-tight text-slate-900">{title}</h1>
           {period && <MonthBadge {...period} />}
         </div>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
@@ -115,13 +117,21 @@ export function PageTitle({ title, subtitle, period, action }: {
   );
 }
 
-/** Progress bar coloured by % of target. */
-export function Progress({ actual, target }: { actual: number; target: number }) {
-  const p = target > 0 ? Math.min(100, (actual / target) * 100) : 0;
-  const color = p >= 100 ? "bg-green-600" : p >= 70 ? "bg-teal-600" : p >= 40 ? "bg-amber-500" : "bg-red-500";
+/**
+ * Progress bar. With `pace` (0–1, share of the month's working days done) the bar is coloured by
+ * whether the rep is on pace, and a thin marker shows where they should be by today.
+ */
+export function Progress({ actual, target, pace }: { actual: number; target: number; pace?: number }) {
+  const ratio = target > 0 ? actual / target : 0;
+  const p = Math.min(100, ratio * 100);
+  const vsPace = pace ? ratio / pace : ratio;
+  const color = ratio >= 1 ? "bg-green-600" : vsPace >= 1 ? "bg-teal-600" : vsPace >= 0.8 ? "bg-amber-500" : "bg-red-500";
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+    <div className="relative h-2 w-full rounded-full bg-slate-100">
       <div className={cx("h-full rounded-full", color)} style={{ width: `${p}%` }} />
+      {pace !== undefined && pace > 0 && pace < 1 && (
+        <span className="absolute -top-1 -bottom-1 w-0.5 rounded bg-slate-500" style={{ left: `${pace * 100}%` }} title={`Expected by today: ${Math.round(pace * 100)}%`} />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { TeamTitle, loadTeam } from "@/components/team";
+import { TeamSummary, TeamTitle, loadTeam } from "@/components/team";
 import { CountTst } from "@/components/tst";
 import { workingDaysLeft } from "@/lib/period";
 
@@ -7,6 +7,7 @@ export default async function TeamBilling({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-6">
       <TeamTitle title="Billing Efficiency" year={year} month={month} />
+      <TeamSummary label="billing efficiency" icon="billing" rows={rows} total={total} pick={(m) => m.billing} target={(m) => m.target.billing} year={year} month={month} />
       <CountTst
         title="BILLING EFFICIENCY" tone="billing" rows={rows} total={total} daysLeft={workingDaysLeft(year, month)}
         pick={(m) => m.billing} target={(m) => m.target.billing}

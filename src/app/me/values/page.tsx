@@ -1,4 +1,4 @@
-import { loadRep, RepTitle } from "@/components/rep-dashboard";
+import { loadRep, RepTitle, RepTrackerSummary } from "@/components/rep-dashboard";
 import { ValuesTable } from "@/components/tracker";
 import { parsePeriod } from "@/lib/period";
 import { requireRole } from "@/lib/rbac";
@@ -10,7 +10,8 @@ export default async function MyValues({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6">
       <RepTitle title="Revenue" year={year} month={month} />
-      <ValuesTable m={m} editable year={year} month={month} />
+      <RepTrackerSummary label="Revenue" icon="revenue" money actual={m.values.total} target={m.target.values} year={year} month={month} />
+      <ValuesTable m={m} editable stats={false} year={year} month={month} />
     </div>
   );
 }

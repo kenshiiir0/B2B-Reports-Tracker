@@ -75,3 +75,23 @@ export function workingDaysLeft(year: number, month: number) {
   for (let d = from; d <= last; d++) if (new Date(Date.UTC(year, month - 1, d)).getUTCDay() !== 0) n++;
   return n;
 }
+
+/**
+ * How far through the month's Mon–Sat working days we are (0–1), today counted as done.
+ * Past months 1, future months 0. Used for the "on pace" check: by now a rep should have about
+ * this share of the monthly target.
+ */
+export function monthPace(year: number, month: number) {
+  const now = nowInManila();
+  if (year * 12 + month < now.year * 12 + now.month) return 1;
+  if (year * 12 + month > now.year * 12 + now.month) return 0;
+  const last = Number(monthRange(year, month).end.slice(8));
+  let total = 0;
+  let done = 0;
+  for (let d = 1; d <= last; d++) {
+    if (new Date(Date.UTC(year, month - 1, d)).getUTCDay() === 0) continue;
+    total++;
+    if (d <= now.day) done++;
+  }
+  return total ? done / total : 0;
+}
