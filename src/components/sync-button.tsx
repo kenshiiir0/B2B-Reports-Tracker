@@ -5,8 +5,17 @@ import { Button, Input } from "./ui";
 
 type Result = { upserted: number; unchanged: number; skipped: number; removed: number; fetched: number; unmapped: string[] };
 
-export function SyncButton({ lastSynced, defaultStart, defaultEnd, autoSync }: {
-  lastSynced: string | null; defaultStart: string; defaultEnd: string; autoSync: boolean;
+// When this browser tab last started an auto-sync. Kept outside the component so going back to the
+// Overview (which mounts the button again, sometimes from an older copy of the page) can't start another.
+let lastAutoAttempt = 0;
+
+/**
+ * Manual sync form + auto-sync. Auto-sync runs only if the last successful sync (lastSyncedAt, ISO)
+ * is really older than autoAfterMinutes, checked here in the browser at the moment the page opens.
+ */
+export function SyncButton({ lastSynced, lastSyncedAt, defaultStart, defaultEnd, autoEnabled, autoAfterMinutes }: {
+  lastSynced: string | null; lastSyncedAt: string | null; defaultStart: string; defaultEnd: string;
+  autoEnabled: boolean; autoAfterMinutes: number;
 }) {
   const router = useRouter();
   const [start, setStart] = useState(defaultStart);
@@ -17,7 +26,7 @@ export function SyncButton({ lastSynced, defaultStart, defaultEnd, autoSync }: {
 
   async function run(auto = false) {
     setBusy(true);
-    setMsg(auto ? { ok: true, text: "Auto-syncing (last sync was over 30 minutes ago)…" } : null);
+    setMsg(auto ? { ok: true, text: `Auto-syncing: the last sync was more than ${autoAfterMinutes} minutes ago…` } : null);
     try {
       const res = await fetch("/api/zoho/sync", {
         method: "POST",
@@ -42,12 +51,15 @@ export function SyncButton({ lastSynced, defaultStart, defaultEnd, autoSync }: {
   }
 
   useEffect(() => {
-    if (autoSync && !ran.current) {
+    const due = (t: number) => Date.now() - t > autoAfterMinutes * 60_000;
+    const lastOk = lastSyncedAt ? new Date(lastSyncedAt).getTime() : 0;
+    if (autoEnabled && !ran.current && due(lastOk) && due(lastAutoAttempt)) {
       ran.current = true;
+      lastAutoAttempt = Date.now();
       void run(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSync]);
+  }, [autoEnabled]);
 
   return (
     <div className="space-y-2">

@@ -28,7 +28,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
   const now = nowInManila();
   const cur = monthRange(now.year, now.month);
-  const stale = !last || Date.now() - new Date(last.syncedAt).getTime() > AUTO_SYNC_AFTER_MINUTES * 60_000;
 
   return (
     <div className="space-y-6">
@@ -62,7 +61,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             lastSynced={last ? dateTime(last.syncedAt) : null}
             defaultStart={cur.start}
             defaultEnd={cur.end}
-            autoSync={zohoConfigured() && stale}
+            lastSyncedAt={last ? new Date(last.syncedAt).toISOString() : null}
+            autoEnabled={zohoConfigured()}
+            autoAfterMinutes={AUTO_SYNC_AFTER_MINUTES}
           />
         </div>
       </Card>
