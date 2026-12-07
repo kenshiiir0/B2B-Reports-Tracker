@@ -54,7 +54,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               <tbody>
                 {reps.map((r) => {
                   const t = metrics.get(r.id)!.target;
-                  const cell = (name: string, v: number, w = "w-28") => (
+                  const cell = (name: string, v: number, w = "min-w-28") => (
                     <td key={name} className="num"><Input
                         name={`${name}_${r.id}`} defaultValue={v || ""} inputMode="decimal" placeholder="0"
                         readOnly={!canEdit} tabIndex={canEdit ? undefined : -1}
@@ -64,10 +64,10 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
                   return (
                     <tr key={r.id}>
                       <td className="font-medium"><input type="hidden" name="userId" value={r.id} />{r.shortName}</td>
-                      {cell("values", t.values, "w-36")}
-                      {cell("tlb", t.tlb, "w-20")}
-                      {cell("billing", t.billing, "w-20")}
-                      {cell("calls", t.calls, "w-20")}
+                      {cell("values", t.values, "min-w-36")}
+                      {cell("tlb", t.tlb, "min-w-20")}
+                      {cell("billing", t.billing, "min-w-20")}
+                      {cell("calls", t.calls, "min-w-24")}
                       {NEW_BRANDS.map((b) => cell(`nb_${b}`, t.newBrands[b] ?? 0))}
                     </tr>
                   );
