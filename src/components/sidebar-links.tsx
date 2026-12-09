@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 
 export type IconName =
   | "home" | "revenue" | "tlb" | "billing" | "calls" | "invoice" | "feed" | "target" | "settings" | "plus" | "logout" | "menu" | "close" | "key" | "users" | "mail";
-export type NavLink = { href: string; label: string; icon: IconName };
+/** `match`: other paths that highlight this link (the "My view" page of a tracker whose link opens the team page). */
+export type NavLink = { href: string; label: string; icon: IconName; match?: string[] };
 export type NavSection = { title?: string; links: NavLink[] };
 
 const PATHS: Record<IconName, ReactNode> = {
@@ -50,8 +51,9 @@ export function Sidebar({ sections, action, footer }: {
   // the link whose href is the longest prefix of the current path wins (/calls/new → Effective Calls)
   const all = sections.flatMap((s) => s.links);
   const active = all
-    .filter((l) => pathname === l.href || pathname.startsWith(l.href + "/"))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+    .flatMap((l) => [l.href, ...(l.match ?? [])].map((path) => ({ path, href: l.href })))
+    .filter(({ path }) => pathname === path || pathname.startsWith(path + "/"))
+    .sort((a, b) => b.path.length - a.path.length)[0]?.href;
 
   const brand = (
     <Link href="/" className="flex items-center gap-3">

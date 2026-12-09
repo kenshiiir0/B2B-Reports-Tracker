@@ -1,4 +1,5 @@
 import { RepName, TeamSummary, TeamTitle, loadTeam } from "@/components/team";
+import { monthPace } from "@/lib/period";
 import { CountTst } from "@/components/tst";
 import { Card, CardHeader } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
@@ -12,9 +13,9 @@ export default async function TeamTlb({ searchParams }: { searchParams: Promise<
       <TeamTitle title="TLB & New Brands" year={year} month={month} />
       <TeamSummary label="TLB" icon="tlb" rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb} year={year} month={month} />
       <CountTst
-        title="TLB" tone="tlb" rows={rows} total={total}
+        title="TLB" pace={monthPace(year, month)} rows={rows} total={total}
         pick={(m) => m.tlb} target={(m) => m.target.tlb}
-        note="Each week counts distinct items billed; TOTAL ACH counts an item once for the month. Packaging and ₱0 lines included, as in the sheet."
+        note="Each week counts distinct items billed; Total ACH counts an item once for the month. Packaging and ₱0 lines included, as in the sheet."
       />
       <Card>
         <CardHeader title="New Brands" description="Value billed this month vs target" />
