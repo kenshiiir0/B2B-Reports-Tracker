@@ -121,11 +121,9 @@ export const companyInvoices = pgTable("company_invoices", {
 }, (t) => [index("company_invoices_date_idx").on(t.invoiceDate)]);
 
 // ---------- call logger ----------
-export const callOutcomes = [
-  "Connected / Discussed Portfolio",
-  "PO Placed",
-  "Follow-up Requested",
-] as const; // only effective calls are logged (no "Line Busy / Unattended")
+// Only effective calls are logged and the form has no outcome picker (since 2026-12-09).
+// Older rows keep their stored outcome (e.g. "Logged via Google Form").
+export const CALL_OUTCOME = "Effective call";
 
 export const callLogs = pgTable("call_logs", {
   id: serial("id").primaryKey(),

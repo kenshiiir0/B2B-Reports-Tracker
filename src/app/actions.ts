@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, s } from "@/db";
-import { callOutcomes } from "@/db/schema";
+import { CALL_OUTCOME } from "@/db/schema";
 import { NEW_BRANDS } from "@/lib/config";
 import { nowInManila, quarterOf, weekBucketForDay, WEEKS } from "@/lib/period";
 import { ACCOUNTS_TAG, requirePage, requireTargetEditor } from "@/lib/rbac";
@@ -21,7 +21,6 @@ const money = (v: FormDataEntryValue | null) => {
 const callSchema = z.object({
   customerId: z.string().optional(),
   hospitalName: z.string().trim().optional(),
-  outcome: z.enum(callOutcomes),
   remarks: z.string().trim().max(4000).optional(),
 });
 
@@ -30,7 +29,6 @@ export async function logCall(formData: FormData) {
   const data = callSchema.parse({
     customerId: formData.get("customerId") || undefined,
     hospitalName: formData.get("hospitalName") || undefined,
-    outcome: formData.get("outcome"),
     remarks: formData.get("remarks") || undefined,
   });
 
@@ -50,7 +48,7 @@ export async function logCall(formData: FormData) {
     weekBucket: weekBucketForDay(nowInManila().day),
     customerId,
     hospitalName,
-    outcome: data.outcome,
+    outcome: CALL_OUTCOME, // no outcome picker: every logged call is an effective call
     remarks: data.remarks ?? null,
   });
   updateTag(DATA_TAG);

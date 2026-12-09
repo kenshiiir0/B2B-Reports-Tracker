@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
-import { callOutcomes } from "@/db/schema";
 import { ConfirmForm } from "./confirm";
-import { Button, Input, Label, Select, Textarea } from "./ui";
+import { Button, Input, Label, Textarea } from "./ui";
 
 type Customer = { customerId: string; customerName: string; city: string | null };
 
@@ -51,14 +50,6 @@ export function CallForm({ customers, action }: { customers: Customer[]; action:
             )}
           </div>
         )}
-      </div>
-
-      <div>
-        <Label htmlFor="outcome">Call outcome</Label>
-        <Select id="outcome" name="outcome" required defaultValue="">
-          <option value="" disabled>Select outcome…</option>
-          {callOutcomes.map((o) => <option key={o}>{o}</option>)}
-        </Select>
       </div>
 
       <div>
