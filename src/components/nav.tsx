@@ -54,14 +54,13 @@ export async function Nav() {
   const initials = shortName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   const footer = (
-    <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">{initials}</span>
-      <div className="min-w-0 flex-1 leading-tight">
-        <p className="truncate text-sm font-medium text-white">{shortName}</p>
-        <p className="text-xs text-slate-400">{ROLE_LABEL[role]}</p>
-      </div>
-      <Link href="/account/password" title="Change password" aria-label="Change password" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
-        <Icon name="key" />
+    <div className="flex items-center gap-1">
+      <Link href="/account" title="My profile" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/10">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">{initials}</span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-sm font-medium text-white">{shortName}</p>
+          <p className="truncate text-xs text-slate-400">{ROLE_LABEL[role]} · My profile</p>
+        </div>
       </Link>
       <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
         <button title="Sign out" aria-label="Sign out" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">

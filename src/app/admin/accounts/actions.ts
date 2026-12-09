@@ -106,7 +106,7 @@ export async function resetAccess(formData: FormData) {
 
 export async function resetAccountPassword(_prev: ResetState, formData: FormData): Promise<ResetState> {
   const { u, self } = await target(formData);
-  if (self) return { error: "Use Change password (key icon) for your own account." };
+  if (self) return { error: "Use My profile (your name in the sidebar) to change your own password." };
   const password = tempPassword();
   await db().update(s.users)
     .set({ passwordHash: await bcrypt.hash(password, 12), mustChangePassword: true, failedLogins: 0, lockedUntil: null })

@@ -1,5 +1,5 @@
 /**
- * Gives accounts a new temporary password each (they can change it with the key icon in the sidebar).
+ * Gives accounts a new temporary password each (they can change it on My profile (click their name in the sidebar)).
  *
  *   npx tsx scripts/reset-passwords.ts                  -> dry run: lists the active accounts that would be reset
  *   npx tsx scripts/reset-passwords.ts --apply          -> resets every active account (yours too!)
@@ -58,7 +58,7 @@ async function main() {
   const old: Entry[] = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")).accounts ?? [] : [];
   const accounts = [...old.filter((o) => !fresh.some((f) => f.id === o.id)), ...fresh].sort((a, b) => a.id - b.id);
   writeFileSync(OUT, JSON.stringify({
-    _note: "Temporary passwords. Private: give each person only their own line, then delete this file. Each can change it with the key icon in the sidebar.",
+    _note: "Temporary passwords. Private: give each person only their own line, then delete this file. Each can change it on My profile (click their name in the sidebar).",
     accounts,
   }, null, 2) + "\n");
   console.log(`Reset ${fresh.length} account(s). Passwords written to ${OUT} (git-ignored).`);
