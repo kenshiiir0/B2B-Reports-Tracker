@@ -20,14 +20,18 @@ function RankPill({ rank, of }: { rank: number | null; of?: number }) {
   );
 }
 
-/** B2B's rank per day, one sheet week (W1 = 1–7 … W4 = 22–end) at a time; opens on the week of `asOf`. */
+/**
+ * B2B's rank per day, one sheet week (W1 = 1–7 … W4 = 22–end) at a time; opens on the week of `asOf`.
+ * Every week always lists all its days; a day with no sales yet (or still to come) shows a dash.
+ */
 export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf: string }) {
   const lastDay = Number(asOf.slice(8));
   const ym = asOf.slice(0, 8); // "YYYY-MM-"
   const [week, setWeek] = useState(WEEKS.findLast((x) => x.from <= lastDay)!.w);
   const sel = WEEKS.find((x) => x.w === week)!;
   const byDate = new Map(days.map((d) => [d.date, d]));
-  const rows = Array.from({ length: Math.max(0, Math.min(sel.to, lastDay) - sel.from + 1) }, (_, k) => {
+  const monthEnd = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+  const rows = Array.from({ length: Math.min(sel.to, monthEnd) - sel.from + 1 }, (_, k) => {
     const date = `${ym}${String(sel.from + k).padStart(2, "0")}`;
     return byDate.get(date) ?? { date, b2b: 0, rank: null, of: 0 };
   });
@@ -38,17 +42,15 @@ export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf:
         <h3 className="text-sm font-semibold text-slate-700">B2B ranking per day</h3>
         <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="tablist">
           {WEEKS.map((x) => {
-            const future = x.from > lastDay;
             return (
               <button
                 key={x.w}
                 type="button"
                 role="tab"
                 aria-selected={week === x.w}
-                disabled={future}
                 onClick={() => setWeek(x.w)}
                 className={`rounded-md px-3 py-1 text-sm font-medium ${
-                  week === x.w ? "bg-white text-teal-800 shadow-sm" : future ? "cursor-not-allowed text-slate-300" : "text-slate-600 hover:text-slate-900"
+                  week === x.w ? "bg-white text-teal-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {x.w}
@@ -71,13 +73,10 @@ export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf:
             {rows.map((d) => (
               <tr key={d.date} className="h-10 border-t border-slate-100">
                 <td className={`${CELL} whitespace-nowrap text-slate-700`}>{dayLabel(d.date)}</td>
-                <td className={`${CELL} text-right tabular-nums`}>{d.b2b ? peso(d.b2b) : <span className="text-slate-400">₱0</span>}</td>
+                <td className={`${CELL} text-right tabular-nums`}>{d.b2b ? peso(d.b2b) : <span className="text-slate-400">—</span>}</td>
                 <td className={`${CELL} text-center`}><RankPill rank={d.rank} of={d.of || undefined} /></td>
               </tr>
             ))}
-            {!rows.length && (
-              <tr className="h-10 border-t border-slate-100"><td colSpan={3} className={`${CELL} text-slate-400`}>No days in this week yet.</td></tr>
-            )}
           </tbody>
         </table>
       </div>
