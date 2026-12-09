@@ -42,7 +42,10 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
         { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
         { key: "admin.settings", href: "/admin/settings", label: "Settings", icon: "settings" },
       ]),
-      ...(superadmin ? [{ href: "/admin/accounts", label: "Manage Accounts", icon: "users" } as NavLink] : []),
+      ...(superadmin ? [
+        { href: "/admin/accounts", label: "Manage Accounts", icon: "users" } as NavLink,
+        { href: "/admin/emails", label: "Sent Emails", icon: "mail" } as NavLink,
+      ] : []),
     ] },
   ];
   return sections.filter((sec) => sec.links.length > 0);

@@ -1,12 +1,16 @@
 /**
- * Zoho auto-sync runs only at fixed times of day (Manila): AUTO_SYNC_HOURS. Between those times,
+ * Zoho auto-sync runs only at fixed times of day (Manila): AUTO_SYNC_TIMES, 5 minutes before the progress
+ * email (PROGRESS_EMAIL_TIMES, lib/progress-email.ts) so the email has fresh numbers. Between those times,
  * syncing is manual (the "Sync Zoho Books" button). Pure functions, safe in the browser too.
  *
  * A slot is "due" once its time has passed today and no successful sync has happened since then:
- * the scheduled job (vercel.json, /api/cron/zoho-sync) runs it on time, and opening the admin
+ * the scheduled job (vercel.json, /api/cron/zoho-sync) runs it, and opening the admin
  * Overview after the slot catches it up if the job didn't run (e.g. on localhost).
  */
-export const AUTO_SYNC_HOURS = [12, 16]; // 12:00 nn and 4:00 pm, Asia/Manila
+export type ClockTime = { h: number; m: number };
+
+export const AUTO_SYNC_TIMES: ClockTime[] = [{ h: 11, m: 55 }, { h: 15, m: 55 }]; // Asia/Manila
+export const PROGRESS_EMAIL_TIMES: ClockTime[] = [{ h: 12, m: 0 }, { h: 16, m: 0 }]; // Asia/Manila
 
 const MANILA_OFFSET_H = 8; // UTC+8 all year, no daylight saving
 
@@ -16,17 +20,20 @@ function manilaDate(now: Date) {
   return { y: m.getUTCFullYear(), mo: m.getUTCMonth(), d: m.getUTCDate() };
 }
 
-/** The instant of today's (Manila) slot at `hour`. */
-function slotAt(now: Date, hour: number) {
+/** The instant of today's (Manila) slot at `t`. */
+function slotAt(now: Date, t: ClockTime) {
   const { y, mo, d } = manilaDate(now);
-  return new Date(Date.UTC(y, mo, d, hour - MANILA_OFFSET_H, 0, 0));
+  return new Date(Date.UTC(y, mo, d, t.h - MANILA_OFFSET_H, t.m, 0));
 }
 
-/** The latest slot today that has already passed, or null before the first one. */
-export function lastAutoSlot(now = new Date()): Date | null {
-  const passed = AUTO_SYNC_HOURS.map((h) => slotAt(now, h)).filter((t) => t.getTime() <= now.getTime());
+/** The latest of `times` today that has already passed, or null before the first one. */
+export function lastSlot(times: ClockTime[], now = new Date()): Date | null {
+  const passed = times.map((t) => slotAt(now, t)).filter((t) => t.getTime() <= now.getTime());
   return passed.length ? passed[passed.length - 1] : null;
 }
+
+/** The latest sync slot today that has already passed, or null before the first one. */
+export const lastAutoSlot = (now = new Date()) => lastSlot(AUTO_SYNC_TIMES, now);
 
 /** True when a slot has passed today and there has been no successful sync since it. */
 export function autoSyncDue(lastSyncedAt: Date | null, now = new Date()) {
@@ -34,5 +41,9 @@ export function autoSyncDue(lastSyncedAt: Date | null, now = new Date()) {
   return !!slot && (!lastSyncedAt || lastSyncedAt.getTime() < slot.getTime());
 }
 
-const label = (h: number) => (h === 12 ? "12:00 nn" : h < 12 ? `${h}:00 am` : `${h - 12}:00 pm`);
-export const AUTO_SYNC_LABEL = AUTO_SYNC_HOURS.map(label).join(" and ");
+export const clockLabel = ({ h, m }: ClockTime) => {
+  const mm = String(m).padStart(2, "0");
+  return h === 12 && m === 0 ? "12:00 nn" : h < 12 ? `${h}:${mm} am` : `${h === 12 ? 12 : h - 12}:${mm} pm`;
+};
+export const AUTO_SYNC_LABEL = AUTO_SYNC_TIMES.map(clockLabel).join(" and ");
+export const PROGRESS_EMAIL_LABEL = PROGRESS_EMAIL_TIMES.map(clockLabel).join(" and ");

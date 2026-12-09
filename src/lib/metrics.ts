@@ -50,7 +50,7 @@ function blank(userId: number): RepMetrics {
  * Returns the reps and, per month, a map userId -> metrics.
  */
 /** The raw query results (cached; see lib/cache.ts). getMetrics shapes them. */
-const loadMetricRows = cached("metrics-v5", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
+async function readMetricRows(year: number, fromMonth: number, toMonth: number, userIds?: number[]) {
   const d = db();
   const start = monthRange(year, fromMonth).start;
   const end = monthRange(year, toMonth).end;
@@ -134,11 +134,13 @@ const loadMetricRows = cached("metrics-v5", async (year: number, fromMonth: numb
       .where(and(inArray(s.targets.userId, who), periodCond(s.targets.year, s.targets.month))),
   ]);
   return { reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows };
-});
+}
+const loadMetricRows = cached("metrics-v5", readMetricRows);
 
-export async function getMetrics(year: number, fromMonth: number, toMonth: number, userIds?: number[]) {
+/** `fresh`: read the database directly, skipping the page cache (the progress email, right after a sync). */
+export async function getMetrics(year: number, fromMonth: number, toMonth: number, userIds?: number[], fresh = false) {
   const { reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows } =
-    await loadMetricRows(year, fromMonth, toMonth, userIds);
+    await (fresh ? readMetricRows : loadMetricRows)(year, fromMonth, toMonth, userIds);
 
 
   const byMonth = new Map<number, Map<number, RepMetrics>>();
@@ -202,8 +204,8 @@ export async function getMetrics(year: number, fromMonth: number, toMonth: numbe
 }
 
 /** One month. Omit userIds for all active reps. */
-export async function getMonthlyMetrics(year: number, month: number, userIds?: number[]) {
-  const { reps, byMonth } = await getMetrics(year, month, month, userIds);
+export async function getMonthlyMetrics(year: number, month: number, userIds?: number[], fresh = false) {
+  const { reps, byMonth } = await getMetrics(year, month, month, userIds, fresh);
   return { reps, metrics: byMonth.get(month)! };
 }
 

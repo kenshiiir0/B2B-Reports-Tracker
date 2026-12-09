@@ -179,3 +179,30 @@ export const companyMonths = pgTable("company_months", {
   pending: integer("pending").notNull().default(0),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Every progress email the app sent or tried to send (lib/progress-email.ts), with the exact HTML, so the super
+ * admin's "Sent Emails" page has the copy and the history. One scheduled email per slot ("2026-12-09 12:00"):
+ * a partial unique index on slot (status sending/sent) stops two runs from sending the same slot twice.
+ */
+export const emailLogs = pgTable("email_logs", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  kind: text("kind").notNull(), // scheduled | manual | test
+  slot: text("slot"), // Manila "YYYY-MM-DD HH:MM" for scheduled emails
+  triggeredBy: integer("triggered_by").references(() => users.id, { onDelete: "set null" }),
+  subject: text("subject").notNull(),
+  fromAddress: text("from_address").notNull(),
+  toAddresses: jsonb("to_addresses").$type<string[]>().notNull().default([]),
+  ccAddresses: jsonb("cc_addresses").$type<string[]>().notNull().default([]),
+  html: text("html").notNull(),
+  status: text("status").notNull(), // sending | sent | failed
+  error: text("error"),
+  messageId: text("message_id"),
+  /** Numbers as of this Zoho sync. */
+  syncLogId: integer("sync_log_id").references(() => syncLogs.id, { onDelete: "set null" }),
+}, (t) => [
+  index("email_logs_created_idx").on(t.createdAt),
+  uniqueIndex("email_logs_slot_once").on(t.slot).where(sql`kind = 'scheduled' and status in ('sending', 'sent')`),
+]);
