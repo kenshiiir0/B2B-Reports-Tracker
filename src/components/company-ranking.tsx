@@ -63,7 +63,7 @@ function ChannelPivot({ r }: { r: Ranking }) {
   const weekTotal = (w: (typeof weeks)[number]) => r.pivot.reduce((a, p) => a + p.weeks[w], 0);
   return (
     <div className="overflow-x-auto">
-      <table className="border-collapse">
+      <table className="w-full border-collapse">
         <thead>
           <tr>
             <th className={`${XH} text-left`} style={{ backgroundColor: "#DDEBF7" }}>Sum of Item Total</th>
@@ -129,7 +129,7 @@ export function CompanyRanking({ r }: { r: Ranking }) {
             <ChannelPivot r={r} />
           </section>
 
-          <section className="max-w-3xl">
+          <section>
             <h3 className="mb-2 text-sm font-semibold text-slate-700">B2B ranking per day</h3>
             <div className="max-h-[25rem] overflow-auto rounded-lg border border-slate-200">
               <table className={TABLE}>
