@@ -14,6 +14,16 @@ export const KEEP_CHANNEL = "B2B";
 export const SALESPERSON_PREFIX = "B2B |";
 
 /**
+ * Company ranking: a department (channel) is the Zoho salesperson's prefix before "|", e.g. "RX | Ana" → RX.
+ * Prefixes listed here are grouped under another channel, as in the team's export pivot.
+ * Salespeople without a prefix are left out of the ranking.
+ */
+export const CHANNEL_ALIASES: Record<string, string> = { HOS: "HOSP", TELESALES: "HOSP" };
+
+/** Web syncs (60 s limit on Vercel) open at most this many other-department invoices; the rest wait for the next run. */
+export const COMPANY_FETCH_LIMIT_WEB = 300;
+
+/**
  * Line items to drop (item-name prefixes). Empty: the TST sheet counts every line, including
  * "Packaging :" and ₱0 lines (decided 2026-12-07). Add a prefix here to drop a line type again.
  */

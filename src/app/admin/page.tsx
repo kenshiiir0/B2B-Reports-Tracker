@@ -1,4 +1,5 @@
 import { MonthPicker } from "@/components/month-picker";
+import { CompanyRanking } from "@/components/company-ranking";
 import { SyncButton } from "@/components/sync-button";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
 import { CountTst, RevenueTst } from "@/components/tst";
@@ -7,6 +8,7 @@ import { dateTime, num, peso } from "@/lib/format";
 import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
 import { monthPace, monthRange, nowInManila, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requirePage } from "@/lib/rbac";
+import { getCompanyRanking } from "@/lib/ranking";
 import { lastSuccessfulSync } from "@/lib/sync";
 import { cached } from "@/lib/cache";
 import { zohoConfigured } from "@/lib/zoho";
@@ -17,8 +19,12 @@ const cachedLastSync = cached("last-sync-v1", lastSuccessfulSync);
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
   const user = await requirePage("admin.overview");
   const { year, month } = parsePeriod((await searchParams).ym);
-  // one batched request for every tracker + one for the sync status, both at once
-  const [{ reps, metrics }, last] = await Promise.all([getMonthlyMetrics(year, month), cachedLastSync()]);
+  // Company ranking: admins and super admins only, even if someone else is given this page.
+  const seesRanking = user.role === "admin" || user.role === "superadmin";
+  // one batched request for every tracker + one for the sync status (+ the ranking), all at once
+  const [{ reps, metrics }, last, ranking] = await Promise.all([
+    getMonthlyMetrics(year, month), cachedLastSync(), seesRanking ? getCompanyRanking(year, month) : null,
+  ]);
   const ym = ymString(year, month);
   const rows = reps.map((r) => ({ id: r.id, name: r.shortName, href: `/admin/reps/${r.id}?ym=${ym}`, m: metrics.get(r.id)! }));
   const daysLeft = workingDaysLeft(year, month);
@@ -53,8 +59,10 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <StatTile label="Effective Calls" icon="calls" actual={total.calls.total} target={total.target.calls} fmt={num} pace={pace} href={user.access.has("team.calls") ? `/team/calls?ym=${ym}` : undefined} />
       </StatGrid>
 
+      {ranking && <CompanyRanking r={ranking} />}
+
       {user.access.has("zoho.sync") && <Card>
-        <CardHeader title="Zoho Books sync" description={zohoConfigured() ? "B2B invoices only · Void/Draft excluded · packaging and ₱0 lines included" : "Zoho credentials not set in .env.local — sync is disabled"} />
+        <CardHeader title="Zoho Books sync" description={zohoConfigured() ? "B2B invoices in full · other departments only as date, channel and amount, for the company ranking · Void/Draft excluded" : "Zoho credentials not set in .env.local — sync is disabled"} />
         <div className="px-5 py-4">
           <SyncButton
             lastSynced={last ? dateTime(last.syncedAt) : null}

@@ -103,6 +103,19 @@ export const invoiceItems = pgTable("invoice_items", {
   itemTotal: numeric("item_total", { precision: 14, scale: 2 }).notNull().default("0"),
 }, (t) => [index("invoice_items_invoice_idx").on(t.invoiceId)]);
 
+
+/**
+ * Every department's invoices, reduced to what the company ranking needs: date, channel, amount.
+ * No customer, salesperson or line items: other departments are only read to rank B2B.
+ */
+export const companyInvoices = pgTable("company_invoices", {
+  invoiceId: text("invoice_id").primaryKey(), // Zoho invoice_id
+  invoiceDate: date("invoice_date").notNull(),
+  channel: text("channel").notNull(), // salesperson prefix, mapped by CHANNEL_ALIASES (HOS/TeleSales → HOSP)
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(), // Zoho sub_total = sum of line Item Total, net of VAT
+  lastModifiedTime: timestamp("last_modified_time", { withTimezone: true }),
+}, (t) => [index("company_invoices_date_idx").on(t.invoiceDate)]);
+
 // ---------- call logger ----------
 export const callOutcomes = [
   "Connected / Discussed Portfolio",

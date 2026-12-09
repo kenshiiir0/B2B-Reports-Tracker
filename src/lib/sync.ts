@@ -1,7 +1,7 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, s } from "@/db";
 import {
-  BRAND_ALIASES, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
+  BRAND_ALIASES, CHANNEL_ALIASES, COMPANY_FETCH_LIMIT_WEB, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
 } from "./config";
 import { weekBucketForDate } from "./period";
 import { getInvoice, listInvoices, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
@@ -14,6 +14,8 @@ export type SyncResult = {
   skipped: number;
   removed: number;
   unmapped: string[];
+  /** Company ranking: other-department invoices stored/updated, and those left for the next run. */
+  company: { updated: number; pending: number };
 };
 
 const channelField = () => process.env.ZOHO_CHANNEL_FIELD || "cf_channel";
@@ -45,6 +47,13 @@ function keepFromSummary(inv: ZohoInvoiceSummary) {
 /** ₱0 lines are kept: the sheet counts them. */
 function keepLine(li: { name: string }) {
   return !EXCLUDED_ITEM_PREFIXES.some((p) => li.name?.trim().toLowerCase().startsWith(p.toLowerCase()));
+}
+
+/** Department for the company ranking: the salesperson prefix ("RX | Ana" → RX), or null without one. */
+export function channelOf(salesperson?: string): string | null {
+  if (!salesperson?.includes("|")) return null;
+  const p = salesperson.split("|")[0].trim().toUpperCase();
+  return p ? CHANNEL_ALIASES[p] ?? p : null;
 }
 
 export function brandFor(itemName: string): string | null {
@@ -110,11 +119,13 @@ export async function syncZohoInvoices(opts: {
       : candidates.filter((c) => known.get(c.invoice_id) !== new Date(c.last_modified_time).getTime());
 
     const unmapped = new Set<string>();
+    const subTotals = new Map<string, number>(); // B2B details already opened, reused for the company ranking
     let upserted = 0;
     const lateDrops: string[] = [];
 
     await mapLimit(changed, 4, async (summary) => {
       const inv = await getInvoice(summary.invoice_id);
+      subTotals.set(inv.invoice_id, Number(inv.sub_total ?? 0));
       const ch = detailChannel(inv);
       if (ch ? ch !== KEEP_CHANNEL : !isB2BSalesperson(inv.salesperson_name)) {
         lateDrops.push(inv.invoice_id);
@@ -178,6 +189,8 @@ export async function syncZohoInvoices(opts: {
       removed = del.length;
     }
 
+    const company = await syncCompanyInvoices(opts, summaries, subTotals);
+
     const result: SyncResult = {
       syncLogId: log.id,
       fetched: summaries.length,
@@ -186,6 +199,7 @@ export async function syncZohoInvoices(opts: {
       skipped: summaries.length - candidates.length + lateDrops.length,
       removed,
       unmapped: [...unmapped],
+      company,
     };
     await d.update(s.syncLogs).set({
       status: "success",
@@ -201,6 +215,67 @@ export async function syncZohoInvoices(opts: {
       .where(eq(s.syncLogs.id, log.id));
     throw e;
   }
+}
+
+/**
+ * Company ranking: keep date, channel and net amount of every department's invoices in [start, end].
+ * Opens only new/changed invoices (or all with `full`); web runs stop at COMPANY_FETCH_LIMIT_WEB
+ * and the next run continues. Rows whose invoice was voided, deleted or moved out of the range go.
+ */
+async function syncCompanyInvoices(
+  opts: { start: string; end: string; mode: "manual" | "auto" | "cli"; full?: boolean },
+  summaries: ZohoInvoiceSummary[],
+  subTotals: Map<string, number>,
+) {
+  const d = db();
+  const keep = summaries
+    .filter((i) => !DROP_STATUSES.includes(i.status?.toLowerCase()))
+    .map((i) => ({ i, channel: channelOf(i.salesperson_name) }))
+    .filter((x): x is { i: ZohoInvoiceSummary; channel: string } => !!x.channel);
+
+  const stored = await d
+    .select({ id: s.companyInvoices.invoiceId, lm: s.companyInvoices.lastModifiedTime, ch: s.companyInvoices.channel })
+    .from(s.companyInvoices)
+    .where(and(gte(s.companyInvoices.invoiceDate, opts.start), lte(s.companyInvoices.invoiceDate, opts.end)));
+  const known = new Map(stored.map((r) => [r.id, r]));
+
+  const stale = opts.full
+    ? keep
+    : keep.filter(({ i, channel }) => {
+        const k = known.get(i.invoice_id);
+        return !k || k.ch !== channel || k.lm?.getTime() !== new Date(i.last_modified_time).getTime();
+      });
+  const limit = opts.mode === "cli" ? Infinity : COMPANY_FETCH_LIMIT_WEB;
+  const needDetail = stale.filter(({ i }) => !subTotals.has(i.invoice_id));
+  const fetchNow = new Set(needDetail.slice(0, limit).map(({ i }) => i.invoice_id));
+  const todo = stale.filter(({ i }) => subTotals.has(i.invoice_id) || fetchNow.has(i.invoice_id));
+
+  await mapLimit(todo.filter(({ i }) => !subTotals.has(i.invoice_id)), 4, async ({ i }) => {
+    subTotals.set(i.invoice_id, Number((await getInvoice(i.invoice_id)).sub_total ?? 0));
+  });
+
+  const rows = todo.map(({ i, channel }) => ({
+    invoiceId: i.invoice_id,
+    invoiceDate: i.date,
+    channel,
+    amount: String(subTotals.get(i.invoice_id) ?? 0),
+    lastModifiedTime: new Date(i.last_modified_time),
+  }));
+  for (let k = 0; k < rows.length; k += 500) {
+    await d.insert(s.companyInvoices).values(rows.slice(k, k + 500)).onConflictDoUpdate({
+      target: s.companyInvoices.invoiceId,
+      set: {
+        invoiceDate: sql`excluded.invoice_date`, channel: sql`excluded.channel`,
+        amount: sql`excluded.amount`, lastModifiedTime: sql`excluded.last_modified_time`,
+      },
+    });
+  }
+
+  const live = new Set(keep.map(({ i }) => i.invoice_id));
+  const gone = stored.filter((r) => !live.has(r.id)).map((r) => r.id);
+  if (gone.length) await d.delete(s.companyInvoices).where(inArray(s.companyInvoices.invoiceId, gone));
+
+  return { updated: rows.length, pending: stale.length - todo.length };
 }
 
 /** After a new alias is added, attach previously unmapped invoices to the rep. */
