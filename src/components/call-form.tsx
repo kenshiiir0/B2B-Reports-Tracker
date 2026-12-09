@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { callOutcomes } from "@/db/schema";
+import { ConfirmForm } from "./confirm";
 import { Button, Input, Label, Select, Textarea } from "./ui";
 
 type Customer = { customerId: string; customerName: string; city: string | null };
@@ -13,7 +14,9 @@ export function CallForm({ customers, action }: { customers: Customer[]; action:
   const chosen = customers.find((c) => c.customerId === selected);
 
   return (
-    <form action={action} className="space-y-5">
+    <ConfirmForm action={action} className="space-y-5" title="Save this call?"
+      message={<>Logged as an effective call{chosen ? <> to <b>{chosen.customerName}</b></> : null}, with your name and today&apos;s date.</>}
+      confirmLabel="Yes, save call">
       <div>
         <Label>Hospital / customer</Label>
         <input type="hidden" name="customerId" value={selected} />
@@ -65,6 +68,6 @@ export function CallForm({ customers, action }: { customers: Customer[]; action:
 
       <Button disabled={!selected}>Save call</Button>
       <p className="text-xs text-slate-500">Your name, the date/time and the week (W1–W4) are recorded automatically.</p>
-    </form>
+    </ConfirmForm>
   );
 }

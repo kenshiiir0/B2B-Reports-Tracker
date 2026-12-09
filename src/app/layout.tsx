@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ConfirmProvider } from "@/components/confirm";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Nav } from "@/components/nav";
 import "./globals.css";
@@ -9,10 +10,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <div className="md:flex">
-          <Nav />
-          <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 md:px-8">{children}</main>
-        </div>
+        <ConfirmProvider>
+          <div className="md:flex">
+            <Nav />
+            <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 md:px-8">{children}</main>
+          </div>
+        </ConfirmProvider>
         <LiveRefresh />
       </body>
     </html>

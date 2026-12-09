@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { resetAccess, saveAccess, setAccountActive, unlockAccount, updateAccount } from "@/app/admin/accounts/actions";
 import { ResetPasswordForm } from "@/components/account-forms";
+import { ConfirmForm } from "@/components/confirm";
 import { Badge, Button, Card, CardHeader, Input, Label, PageTitle, Select } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
@@ -40,7 +41,8 @@ export default async function AccountPage({ params, searchParams }: {
 
       <Card>
         <CardHeader title="Details" description="Changing the role resets the default pages to that role's; custom page changes are kept where they still apply." />
-        <form action={updateAccount} className="grid gap-3 p-5 sm:grid-cols-2">
+        <ConfirmForm action={updateAccount} showChanges className="grid gap-3 p-5 sm:grid-cols-2"
+          title={`Save ${u.shortName}'s details?`} message="These are the details you changed." confirmLabel="Yes, save">
           <input type="hidden" name="id" value={u.id} />
           <div><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" defaultValue={u.fullName} required /></div>
           <div><Label htmlFor="shortName">Short name</Label><Input id="shortName" name="shortName" defaultValue={u.shortName} required /></div>
@@ -75,7 +77,7 @@ export default async function AccountPage({ params, searchParams }: {
             <p className="mt-1 text-xs text-slate-500">Which invoices count for a rep is set by the aliases in <Link href="/admin/settings" className="text-teal-700 hover:underline">Settings</Link>. Only active reps appear on the trackers.</p>
           </div>
           <div className="sm:col-span-2"><Button>Save details</Button></div>
-        </form>
+        </ConfirmForm>
       </Card>
 
       <Card>
@@ -85,7 +87,8 @@ export default async function AccountPage({ params, searchParams }: {
           <p className="p-5 text-sm text-slate-600">All pages. To limit this person, change their role first.</p>
         ) : (
           <div className="p-5">
-            <form action={saveAccess} className="space-y-5">
+            <ConfirmForm action={saveAccess} showChanges className="space-y-5"
+              title={`Save ${u.shortName}'s pages?`} message="It applies on their next click." confirmLabel="Yes, save">
               <input type="hidden" name="id" value={u.id} />
               {groups.map((g) => (
                 <fieldset key={g}>
@@ -93,7 +96,7 @@ export default async function AccountPage({ params, searchParams }: {
                   <div className="grid gap-2 sm:grid-cols-2">
                     {pages.filter((p) => p.group === g).map((p) => (
                       <label key={p.key} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" name="page" value={p.key} defaultChecked={access.has(p.key)} className="size-4 accent-teal-700" />
+                        <input type="checkbox" name="page" value={p.key} data-group="Pages" defaultChecked={access.has(p.key)} className="size-4 accent-teal-700" />
                         <span className={defaults.has(p.key) ? "font-semibold" : ""}>{p.label}</span>
                       </label>
                     ))}
@@ -101,12 +104,13 @@ export default async function AccountPage({ params, searchParams }: {
                 </fieldset>
               ))}
               <Button>Save pages</Button>
-            </form>
+            </ConfirmForm>
             {(u.accessGrants.length > 0 || u.accessDenies.length > 0) && (
-              <form action={resetAccess} className="mt-3">
+              <ConfirmForm action={resetAccess} className="mt-3" title={`Reset ${u.shortName}'s pages to the role's defaults?`}
+                message="Every custom page change for this account is removed." confirmLabel="Yes, reset">
                 <input type="hidden" name="id" value={u.id} />
                 <Button variant="ghost">Back to the role&apos;s default pages</Button>
-              </form>
+              </ConfirmForm>
             )}
           </div>
         )}
@@ -127,18 +131,21 @@ export default async function AccountPage({ params, searchParams }: {
           </div>}
 
           {locked && (
-            <form action={unlockAccount}>
+            <ConfirmForm action={unlockAccount} title={`Unlock ${u.shortName}'s account?`} message="They can try to sign in again right away." confirmLabel="Yes, unlock">
               <input type="hidden" name="id" value={u.id} />
               <Button variant="outline">Unlock now</Button>
-            </form>
+            </ConfirmForm>
           )}
 
           {!self && (
-            <form action={setAccountActive}>
+            <ConfirmForm action={setAccountActive} tone={u.isActive ? "danger" : "primary"}
+              title={u.isActive ? `Switch off ${u.shortName}'s account?` : `Switch on ${u.shortName}'s account?`}
+              message={u.isActive ? "They can't sign in, and any open session closes on their next click. Their data stays." : "They can sign in again."}
+              confirmLabel={u.isActive ? "Yes, switch off" : "Yes, switch on"}>
               <input type="hidden" name="id" value={u.id} /><input type="hidden" name="active" value={String(!u.isActive)} />
               <p className="mb-2 text-slate-600">{u.isActive ? "Switching off stops sign-in and closes any open session on the next click. Their data stays." : "Switch on to let them sign in again."}</p>
               <Button variant={u.isActive ? "danger" : "outline"}>{u.isActive ? "Switch off account" : "Switch on account"}</Button>
-            </form>
+            </ConfirmForm>
           )}
         </div>
       </Card>

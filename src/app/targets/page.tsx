@@ -1,10 +1,11 @@
 import { copyTargetsFromPreviousMonth, saveTargets } from "@/app/actions";
+import { ConfirmForm } from "@/components/confirm";
 import { MonthPicker } from "@/components/month-picker";
 import { Button, Card, CardHeader, Input, PageTitle } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
 import { num, peso, pct } from "@/lib/format";
 import { getMetrics, grandTotal } from "@/lib/metrics";
-import { parsePeriod, quarterOf, ymString } from "@/lib/period";
+import { parsePeriod, periodLabel, quarterOf, ymString } from "@/lib/period";
 import { requireTargetViewer } from "@/lib/rbac";
 
 export default async function TargetsPage({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
@@ -34,13 +35,19 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
             ? "Edit and save. Quarterly targets are the sum of the three months."
             : "Read-only: only the target editor can change targets. Quarterly targets are the sum of the three months."}
           action={canEdit && (
-            <form action={copyTargetsFromPreviousMonth}>
+            <ConfirmForm action={copyTargetsFromPreviousMonth}
+              title={`Copy last month's targets into ${periodLabel(year, month)}?`}
+              message="Only reps with no targets yet this month get last month's numbers. Targets already set are not changed."
+              confirmLabel="Yes, copy" success={`Last month's targets copied into ${periodLabel(year, month)} where they were empty.`}>
               <input type="hidden" name="year" value={year} /><input type="hidden" name="month" value={month} />
               <Button variant="outline">Copy last month (where empty)</Button>
-            </form>
+            </ConfirmForm>
           )}
         />
-        <form action={saveTargets}>
+        <ConfirmForm action={saveTargets} showChanges
+          title={`Save targets for ${periodLabel(year, month)}?`}
+          message="These are the numbers you changed. Every tracker, the Overview and the Excel export will use them."
+          confirmLabel="Yes, save targets" success={`Targets for ${periodLabel(year, month)} saved.`}>
           <input type="hidden" name="year" value={year} />
           <input type="hidden" name="month" value={month} />
           <div className="overflow-x-auto">
@@ -54,9 +61,9 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               <tbody>
                 {reps.map((r) => {
                   const t = metrics.get(r.id)!.target;
-                  const cell = (name: string, v: number, w = "min-w-28") => (
+                  const cell = (name: string, v: number, w = "min-w-28", label = name) => (
                     <td key={name} className="num"><Input
-                        name={`${name}_${r.id}`} defaultValue={v || ""} inputMode="decimal" placeholder="0"
+                        name={`${name}_${r.id}`} data-label={`${r.shortName} · ${label}`} defaultValue={v || ""} inputMode="decimal" placeholder="0"
                         readOnly={!canEdit} tabIndex={canEdit ? undefined : -1}
                         className={`${w} text-right ${canEdit ? "" : "cursor-default border-transparent bg-slate-50 text-slate-700 focus:border-transparent"}`}
                       /></td>
@@ -64,11 +71,11 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
                   return (
                     <tr key={r.id}>
                       <td className="font-medium"><input type="hidden" name="userId" value={r.id} />{r.shortName}</td>
-                      {cell("values", t.values, "min-w-36")}
-                      {cell("tlb", t.tlb, "min-w-20")}
-                      {cell("billing", t.billing, "min-w-20")}
-                      {cell("calls", t.calls, "min-w-24")}
-                      {NEW_BRANDS.map((b) => cell(`nb_${b}`, t.newBrands[b] ?? 0))}
+                      {cell("values", t.values, "min-w-36", "Values (₱)")}
+                      {cell("tlb", t.tlb, "min-w-20", "TLB")}
+                      {cell("billing", t.billing, "min-w-20", "Billing Eff.")}
+                      {cell("calls", t.calls, "min-w-24", "Calls")}
+                      {NEW_BRANDS.map((b) => cell(`nb_${b}`, t.newBrands[b] ?? 0, "min-w-28", `${b} (₱)`))}
                     </tr>
                   );
                 })}
@@ -76,7 +83,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
             </table>
           </div>
           {canEdit && <div className="border-t border-slate-100 p-4 text-right"><Button>Save targets</Button></div>}
-        </form>
+        </ConfirmForm>
       </Card>
 
       <Card>

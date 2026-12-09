@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { addAlias, deleteAlias, setUserActive } from "@/app/actions";
+import { ConfirmForm } from "@/components/confirm";
 import { Badge, Button, Card, CardHeader, Input, PageTitle, Select } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
@@ -41,20 +42,25 @@ export default async function SettingsPage() {
                 <tr key={a.id}>
                   <td className="font-mono text-xs">{a.zohoName}</td><td>{rep}</td>
                   <td className="text-right">
-                    <form action={deleteAlias}><input type="hidden" name="id" value={a.id} /><Button variant="ghost" className="text-red-600">Remove</Button></form>
+                    <ConfirmForm action={deleteAlias} tone="danger" title={`Remove the alias "${a.zohoName}"?`}
+                      message={<>Invoices from this Zoho Sales Person will no longer be linked to <b>{rep}</b> on the next sync.</>}
+                      confirmLabel="Yes, remove" success={`Alias "${a.zohoName}" removed.`}>
+                      <input type="hidden" name="id" value={a.id} /><Button variant="ghost" className="text-red-600">Remove</Button>
+                    </ConfirmForm>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <form action={addAlias} className="flex flex-wrap items-end gap-2">
-            <Input name="zohoName" placeholder="e.g. B2B | NEW REP" className="w-72" required />
-            <Select name="userId" className="w-48" required defaultValue="">
+          <ConfirmForm action={addAlias} showChanges className="flex flex-wrap items-end gap-2" title="Add this alias?"
+            message="Invoices with this Zoho Sales Person will count for the rep you picked, including ones already synced." confirmLabel="Yes, add" success="Alias added.">
+            <Input name="zohoName" aria-label="Zoho Sales Person" placeholder="e.g. B2B | NEW REP" className="w-72" required />
+            <Select name="userId" aria-label="Rep" className="w-48" required defaultValue="">
               <option value="" disabled>Rep…</option>
               {reps.map((r) => <option key={r.id} value={r.id}>{r.shortName}</option>)}
             </Select>
             <Button>Add alias</Button>
-          </form>
+          </ConfirmForm>
         </div>
       </Card>
 
@@ -71,10 +77,13 @@ export default async function SettingsPage() {
                 <td>{u.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">inactive</Badge>}</td>
                 <td className="text-right">
                   {u.id !== me.id && (u.role !== "superadmin" || me.role === "superadmin") && (
-                    <form action={setUserActive}>
+                    <ConfirmForm action={setUserActive} tone={u.isActive ? "danger" : "primary"}
+                      title={`${u.isActive ? "Deactivate" : "Activate"} ${u.shortName}?`}
+                      message={u.isActive ? "They can no longer sign in. Their data stays." : "They can sign in again."}
+                      confirmLabel={u.isActive ? "Yes, deactivate" : "Yes, activate"} success={`${u.shortName} ${u.isActive ? "deactivated" : "activated"}.`}>
                       <input type="hidden" name="id" value={u.id} /><input type="hidden" name="active" value={String(!u.isActive)} />
                       <Button variant="ghost">{u.isActive ? "Deactivate" : "Activate"}</Button>
-                    </form>
+                    </ConfirmForm>
                   )}
                 </td>
               </tr>

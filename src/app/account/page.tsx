@@ -6,6 +6,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { signOut } from "@/auth";
 import { db, s } from "@/db";
+import { ConfirmForm } from "@/components/confirm";
 import { PasswordInput } from "@/components/password-input";
 import { Badge, Button, Card, CardHeader, Input, Label, PageTitle } from "@/components/ui";
 import { PAGES, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
@@ -96,10 +97,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <div id="work-email" className="grid gap-1 py-2.5 sm:grid-cols-[12rem_1fr]">
             <dt className="pt-2 text-slate-500">Work email</dt>
             <dd>
-              <form action={saveWorkEmail} className="flex flex-wrap items-center gap-2">
+              <ConfirmForm action={saveWorkEmail} showChanges className="flex flex-wrap items-center gap-2"
+                title="Save your work email?" message="The app will send your emails (e.g. the progress email) to this address. Empty = your sign-in email."
+                confirmLabel="Yes, save">
                 <Input name="workEmail" type="email" defaultValue={u.workEmail ?? ""} placeholder={u.email} aria-label="Work email" className="max-w-xs" />
                 <Button>Save</Button>
-              </form>
+              </ConfirmForm>
               <p className="mt-1 text-xs text-slate-500">
                 Where the app sends you email. {u.workEmail ? <>Emails go to <b>{u.workEmail}</b>.</> : <>Empty: emails go to your sign-in email.</>}
               </p>
@@ -119,7 +122,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <Card id="password">
         <CardHeader title="Change password"
           description={u.mustChangePassword ? "You are still using the temporary password you were given. We recommend choosing your own. You will be signed out and can sign in again with it." : "You will be signed out and can sign in again with the new password."} />
-        <form action={changePassword} className="max-w-md space-y-4 p-5">
+        <ConfirmForm action={changePassword} className="max-w-md space-y-4 p-5" title="Change your password?"
+          message="You will be signed out right after, and sign in again with the new password." confirmLabel="Yes, change it">
           <div>
             <Label htmlFor="current">{u.mustChangePassword ? "Temporary password" : "Current password"}</Label>
             <PasswordInput id="current" name="current" required autoComplete="current-password" />
@@ -135,7 +139,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </div>
           {error && ERRORS[error] && <p className="text-sm text-red-600">{ERRORS[error]}</p>}
           <Button>Change password</Button>
-        </form>
+        </ConfirmForm>
       </Card>
     </div>
   );

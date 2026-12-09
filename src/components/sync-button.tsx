@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/confirm";
 import { AUTO_SYNC_LABEL, autoSyncDue, lastAutoSlot } from "@/lib/auto-sync";
 
 type Result = {
@@ -26,6 +27,7 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
   lastSynced: string | null; lastSyncedAt: string | null; autoEnabled: boolean;
 }) {
   const router = useRouter();
+  const { confirm } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const ran = useRef(false);
@@ -136,7 +138,14 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
     <div className="flex flex-col items-end gap-1">
       <button
         type="button"
-        onClick={() => run()}
+        onClick={async () => {
+          const ok = await confirm({
+            title: "Sync with Zoho Books now?",
+            message: "Last month and this month are read from Zoho Books, and every tracker updates with what changed. It uses part of the company's daily Zoho limit and can take up to a minute.",
+            confirmLabel: "Yes, sync now",
+          });
+          if (ok) void run();
+        }}
         disabled={busy}
         title={`Syncs last month and this month from Zoho Books. Auto-sync runs at ${AUTO_SYNC_LABEL} (Manila). B2B invoices in full; other departments only as date, channel and amount, for the company ranking. Void/Draft excluded.`}
         className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"

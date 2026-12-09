@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { saveSettings, sendNow, sendTest, type SendState, type SettingsState } from "@/app/admin/emails/actions";
+import { ConfirmForm } from "@/components/confirm";
 import { Button, Label, Select } from "@/components/ui";
 
 type Person = { id: number; name: string; email: string; role: string };
@@ -10,7 +11,8 @@ type Person = { id: number; name: string; email: string; role: string };
 export function EmailSettingsForm({ people, toUserIds, ccUserIds, enabled }: { people: Person[]; toUserIds: number[]; ccUserIds: number[]; enabled: boolean }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
   return (
-    <form action={action} className="space-y-4 p-5">
+    <ConfirmForm action={action} showChanges className="space-y-4 p-5" title="Save the progress email settings?"
+      message="These are the settings you changed." confirmLabel="Yes, save">
       <div className="max-w-md">
         <Label htmlFor="to">To</Label>
         <Select id="to" name="to" defaultValue={toUserIds[0] ? String(toUserIds[0]) : ""}>
@@ -23,7 +25,7 @@ export function EmailSettingsForm({ people, toUserIds, ccUserIds, enabled }: { p
         <div className="grid gap-1.5 sm:grid-cols-2">
           {people.map((p) => (
             <label key={p.id} className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" name="cc" value={p.id} defaultChecked={ccUserIds.includes(p.id)} className="size-4 accent-teal-700" />
+              <input type="checkbox" name="cc" value={p.id} data-group="CC" defaultChecked={ccUserIds.includes(p.id)} className="size-4 accent-teal-700" />
               <span>{p.name} <span className="text-slate-400">· {p.role}</span></span>
             </label>
           ))}
@@ -39,7 +41,7 @@ export function EmailSettingsForm({ people, toUserIds, ccUserIds, enabled }: { p
         {state.error && <p className="text-sm text-red-700">{state.error}</p>}
         {state.saved && !pending && <p className="text-sm text-teal-700">Saved.</p>}
       </div>
-    </form>
+    </ConfirmForm>
   );
 }
 
@@ -59,10 +61,12 @@ export function SendButtons() {
   return (
     <div className="space-y-3 p-5">
       <div className="flex flex-wrap gap-2">
-        <form action={testAction}><Button type="submit" variant="outline" disabled={busy}>{testPending ? "Sending…" : "Send a test to me"}</Button></form>
-        <form action={nowAction} onSubmit={(e) => { if (!confirm("Send the progress email now to the To and CC people?")) e.preventDefault(); }}>
+        <ConfirmForm action={testAction} title="Send a test email to yourself?" message="Only you get it, at your work email." confirmLabel="Yes, send test">
+          <Button type="submit" variant="outline" disabled={busy}>{testPending ? "Sending…" : "Send a test to me"}</Button>
+        </ConfirmForm>
+        <ConfirmForm action={nowAction} title="Send the progress email now?" message="It goes to the To and CC people right away, and is saved in the history." confirmLabel="Yes, send now">
           <Button type="submit" disabled={busy}>{nowPending ? "Sending…" : "Send now"}</Button>
-        </form>
+        </ConfirmForm>
       </div>
       <ResultLine state={testState} />
       <ResultLine state={nowState} />

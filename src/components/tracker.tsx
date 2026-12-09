@@ -2,6 +2,7 @@ import { saveCommitments } from "@/app/actions";
 import type { RepMetrics, Weekly } from "@/lib/metrics";
 import { num, peso, pct } from "@/lib/format";
 import { WEEKS } from "@/lib/period";
+import { ConfirmForm } from "./confirm";
 import { StatGrid, StatTile } from "./stat";
 import { Button, Card, CardHeader, Input } from "./ui";
 
@@ -26,7 +27,8 @@ export function ValuesTable({ m, editable, year, month, stats = true }: { m: Rep
     <Card>
       <CardHeader title="Revenue vs commitments" description="Sum of billed line totals (net of VAT, voids excluded)" />
       <div className={stats ? "grid gap-6 p-5 lg:grid-cols-[1fr_260px]" : "p-5"}>
-        <form action={saveCommitments}>
+        <ConfirmForm action={saveCommitments} showChanges title="Save your commitments?"
+          message="These are the weekly commitments (CMT) you changed. Admins see them on the trackers." confirmLabel="Yes, save" success="Commitments saved.">
           <input type="hidden" name="year" value={year} />
           <input type="hidden" name="month" value={month} />
           <table className="data">
@@ -39,7 +41,7 @@ export function ValuesTable({ m, editable, year, month, stats = true }: { m: Rep
                   <td>{w}</td>
                   <td className="num">
                     {editable ? (
-                      <Input name={w} defaultValue={m.cmt[w] || ""} inputMode="decimal" className="ml-auto w-36 text-right" placeholder="0" />
+                      <Input name={w} data-label={`${w} commitment`} defaultValue={m.cmt[w] || ""} inputMode="decimal" className="ml-auto w-36 text-right" placeholder="0" />
                     ) : peso(m.cmt[w])}
                   </td>
                   <td className="num">{peso(m.values[w])}</td>
@@ -53,7 +55,7 @@ export function ValuesTable({ m, editable, year, month, stats = true }: { m: Rep
             </tbody>
           </table>
           {editable && <div className="mt-3 text-right"><Button variant="outline">Save commitments</Button></div>}
-        </form>
+        </ConfirmForm>
         {stats && <dl className="space-y-3 text-sm">
           <Stat label="Monthly target (100%)" value={peso(m.target.values)} />
           <Stat label="110% target" value={peso(m.target.stretch)} />

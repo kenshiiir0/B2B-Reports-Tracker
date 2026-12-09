@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { createAccount, resetAccountPassword, type CreateState, type ResetState } from "@/app/admin/accounts/actions";
+import { ConfirmForm } from "@/components/confirm";
 import { Button, Input, Label, Select } from "@/components/ui";
 
 /** Shown once: the temporary password is not stored anywhere readable. */
@@ -55,7 +56,8 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
     );
   }
   return (
-    <form action={action} className="space-y-4 p-5">
+    <ConfirmForm action={action} className="space-y-4 p-5" title="Create this account?"
+      message="The person gets a temporary password, shown once on the next screen." confirmLabel="Yes, create">
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" required autoFocus /></div>
         <div><Label htmlFor="shortName">Short name (shown on trackers)</Label><Input id="shortName" name="shortName" required /></div>
@@ -86,18 +88,19 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
         <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
         <Button disabled={pending}>{pending ? "Creating…" : "Create account"}</Button>
       </div>
-    </form>
+    </ConfirmForm>
   );
 }
 
 export function ResetPasswordForm({ id }: { id: number }) {
   const [state, action, pending] = useActionState<ResetState, FormData>(resetAccountPassword, {});
   return (
-    <form action={action} className="space-y-3">
+    <ConfirmForm action={action} className="space-y-3" tone="danger" title="Issue a new temporary password?"
+      message="Their current password stops working right away. The new one is shown once." confirmLabel="Yes, reset password">
       <input type="hidden" name="id" value={id} />
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
       {state.password && <OneTimePassword password={state.password} />}
       <Button variant="outline" disabled={pending}>{pending ? "Resetting…" : "Issue a temporary password"}</Button>
-    </form>
+    </ConfirmForm>
   );
 }
