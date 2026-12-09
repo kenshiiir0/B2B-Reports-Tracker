@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Card, CardHeader } from "@/components/ui";
 import { peso, percent } from "@/lib/format";
 import type { CompanyRanking as Ranking } from "@/lib/ranking";
@@ -20,6 +21,22 @@ function RankPill({ rank, of }: { rank: number | null; of?: number }) {
   );
 }
 
+// Both tables share these, so their headers and rows line up across the card.
+const TABLE = "w-full table-fixed text-sm";
+const HEAD = "h-9 bg-slate-50 text-xs font-medium text-slate-500";
+const ROW = "h-10 border-t border-slate-100";
+const CELL = "px-3 align-middle";
+
+function Stat({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
+  return (
+    <div>
+      <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{children}</p>
+      {sub && <p className="text-xs text-slate-500">{sub}</p>}
+    </div>
+  );
+}
+
 /** Admin Overview: B2B's place among all Zoho departments. Other departments show their place only, no amounts. */
 export function CompanyRanking({ r }: { r: Ranking }) {
   return (
@@ -31,52 +48,71 @@ export function CompanyRanking({ r }: { r: Ranking }) {
       {!r.order.length ? (
         <p className="px-5 py-6 text-sm text-slate-500">No company sales synced for this month yet.</p>
       ) : (
-        <div className="grid gap-6 px-5 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="space-y-4">
-            <div>
-              <p className="text-sm text-slate-500">B2B this month, up to {dayLabel(r.asOf)}</p>
-              <p className="mt-1 text-3xl font-bold text-slate-900">
-                {r.rank ? ordinal(r.rank) : "—"} <span className="text-lg font-medium text-slate-500">of {r.order.length}</span>
-              </p>
-              <p className="mt-1 text-sm text-slate-600">
-                {peso(r.b2b)} · {r.companyTotal ? percent(r.b2b / r.companyTotal) : "0.00%"} of company sales ({peso(r.companyTotal)})
-              </p>
-            </div>
-            <ol className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {r.order.map((c, i) => (
-                <li key={c} className={`flex items-center gap-3 px-3 py-2 text-sm ${c === "B2B" ? "bg-teal-50 font-semibold text-teal-900" : "text-slate-700"}`}>
-                  <span className="w-8 text-slate-400 tabular-nums">{ordinal(i + 1)}</span>
-                  <span>{c}</span>
-                  {c === "B2B" && <span className="ml-auto tabular-nums">{peso(r.b2b)}</span>}
-                </li>
-              ))}
-            </ol>
+        <div className="space-y-5 px-5 py-5">
+          <div className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-3 sm:grid-cols-4">
+            <Stat label="B2B rank" sub={`up to ${dayLabel(r.asOf)}`}>
+              {r.rank ? ordinal(r.rank) : "—"} <span className="text-base font-medium text-slate-500">of {r.order.length}</span>
+            </Stat>
+            <Stat label="B2B sales">{peso(r.b2b)}</Stat>
+            <Stat label="Share of company">{r.companyTotal ? percent(r.b2b / r.companyTotal) : "0.00%"}</Stat>
+            <Stat label="Company total">{peso(r.companyTotal)}</Stat>
           </div>
 
-          <div>
-            <p className="mb-2 text-sm font-medium text-slate-700">B2B ranking per day</p>
-            <div className="max-h-80 overflow-auto rounded-lg border border-slate-200">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-medium">Day</th>
-                    <th className="px-3 py-2 text-right font-medium">B2B sales</th>
-                    <th className="px-3 py-2 text-center font-medium">Rank that day</th>
-                    <th className="px-3 py-2 text-center font-medium">Month to date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {r.days.map((d) => (
-                    <tr key={d.date}>
-                      <td className="px-3 py-1.5 whitespace-nowrap text-slate-700">{dayLabel(d.date)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{d.b2b ? peso(d.b2b) : <span className="text-slate-400">₱0</span>}</td>
-                      <td className="px-3 py-1.5 text-center"><RankPill rank={d.rank} of={d.of} /></td>
-                      <td className="px-3 py-1.5 text-center"><RankPill rank={d.mtdRank} /></td>
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <section>
+              <h3 className="mb-2 text-sm font-semibold text-slate-700">Department order, month to date</h3>
+              <div className="overflow-hidden rounded-lg border border-slate-200">
+                <table className={TABLE}>
+                  <colgroup><col className="w-20" /><col /><col className="w-36" /></colgroup>
+                  <thead>
+                    <tr className={HEAD}>
+                      <th className={`${CELL} text-left font-medium`}>Rank</th>
+                      <th className={`${CELL} text-left font-medium`}>Department</th>
+                      <th className={`${CELL} text-right font-medium`}>Sales</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {r.order.map((c, i) => {
+                      const us = c === "B2B";
+                      return (
+                        <tr key={c} className={`${ROW} ${us ? "bg-teal-50 font-semibold text-teal-900" : "text-slate-700"}`}>
+                          <td className={`${CELL} text-slate-400 tabular-nums`}>{ordinal(i + 1)}</td>
+                          <td className={CELL}>{c}</td>
+                          <td className={`${CELL} text-right tabular-nums`}>{us ? peso(r.b2b) : <span className="text-slate-300" title="Other departments' amounts are not shown">—</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="mb-2 text-sm font-semibold text-slate-700">B2B ranking per day</h3>
+              <div className="max-h-[25rem] overflow-auto rounded-lg border border-slate-200">
+                <table className={TABLE}>
+                  <colgroup><col /><col className="w-32" /><col className="w-28" /><col className="w-28" /></colgroup>
+                  <thead className="sticky top-0">
+                    <tr className={HEAD}>
+                      <th className={`${CELL} text-left font-medium`}>Day</th>
+                      <th className={`${CELL} text-right font-medium`}>B2B sales</th>
+                      <th className={`${CELL} text-center font-medium`}>That day</th>
+                      <th className={`${CELL} text-center font-medium`}>Month to date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.days.map((d) => (
+                      <tr key={d.date} className={ROW}>
+                        <td className={`${CELL} whitespace-nowrap text-slate-700`}>{dayLabel(d.date)}</td>
+                        <td className={`${CELL} text-right tabular-nums`}>{d.b2b ? peso(d.b2b) : <span className="text-slate-400">₱0</span>}</td>
+                        <td className={`${CELL} text-center`}><RankPill rank={d.rank} of={d.of} /></td>
+                        <td className={`${CELL} text-center`}><RankPill rank={d.mtdRank} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </div>
       )}
