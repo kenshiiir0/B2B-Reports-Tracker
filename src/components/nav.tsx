@@ -18,6 +18,7 @@ const MY_TRACKERS: Item[] = [
   { key: "me.tlb", href: "/me/tlb", label: "TLB & New Brands", icon: "tlb" },
   { key: "me.billing", href: "/me/billing", label: "Billing Efficiency", icon: "billing" },
   { key: "me.calls", href: "/calls", label: "Effective Calls", icon: "calls" },
+  { key: "me.invoices", href: "/me/invoices", label: "Invoices", icon: "invoice" },
 ];
 
 function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
@@ -35,7 +36,6 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
     { title: "Records", links: pick([
       { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
       { key: "admin.calls", href: "/admin/calls", label: "Call Feed", icon: "feed" },
-      { key: "me.invoices", href: "/me/invoices", label: "Invoices (Zoho)", icon: "invoice" },
     ]) },
     { title: "Setup", links: [
       ...pick([
