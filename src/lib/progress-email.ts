@@ -27,7 +27,7 @@ export async function getEmailSettings(): Promise<EmailSettings> {
 export const saveEmailSettings = (v: EmailSettings) => setSetting(EMAIL_SETTINGS_KEY, v);
 
 /** Email addresses (work email, else sign-in email) of the chosen accounts that are still active (To wins over CC). */
-async function recipients(settings: EmailSettings) {
+export async function recipients(settings: EmailSettings) {
   const ids = [...settings.toUserIds, ...settings.ccUserIds];
   const rows = ids.length
     ? await db().select({ id: s.users.id, email: s.users.email, workEmail: s.users.workEmail }).from(s.users).where(and(inArray(s.users.id, ids), eq(s.users.isActive, true)))
@@ -45,6 +45,17 @@ const manilaStamp = (d: Date) => new Date(d.getTime() + 8 * 3600_000).toISOStrin
 export function currentEmailSlot(now = new Date()) {
   const slot = lastSlot(PROGRESS_EMAIL_TIMES, now);
   return slot ? manilaStamp(slot) : null;
+}
+
+/** The next scheduled slot after `now` ("2026-12-09 16:00"): later today, else tomorrow's first. For the preview. */
+export function nextEmailSlot(now = new Date()) {
+  const m = new Date(now.getTime() + 8 * 3600_000);
+  const mins = m.getUTCHours() * 60 + m.getUTCMinutes();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const later = PROGRESS_EMAIL_TIMES.find((t) => t.h * 60 + t.m > mins);
+  const t = later ?? PROGRESS_EMAIL_TIMES[0];
+  const day = later ? m : new Date(m.getTime() + 24 * 3600_000);
+  return { slot: `${day.toISOString().slice(0, 10)} ${pad(t.h)}:${pad(t.m)}`, today: !!later, label: clockLabel(t) };
 }
 
 const slotLabel = (slot: string) => {

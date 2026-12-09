@@ -57,6 +57,10 @@ export default async function SentEmailsPage() {
         </Card>
         <Card>
           <CardHeader title="Send it yourself" description="Check the layout with a test (only to you), or send the current numbers to everyone outside the schedule." />
+          <div className="border-b border-slate-100 px-5 py-4">
+            <Link href="/admin/emails/preview" className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline">Preview the next email →</Link>
+            <p className="mt-1 text-xs text-slate-500">What the next automatic email looks like with today&apos;s numbers, and who gets it. Nothing is sent.</p>
+          </div>
           <SendButtons />
         </Card>
       </div>
