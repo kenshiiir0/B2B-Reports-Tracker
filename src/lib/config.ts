@@ -42,7 +42,7 @@ export const BRAND_ALIASES: Partial<Record<(typeof NEW_BRANDS)[number], string[]
   Sevelamer: ["sevela"],
 };
 
-export const STRETCH_FACTOR = 1.1;
+export const STRETCH_FACTOR = 1.1; // the "110%" target = 100% target × 1.1
 
 /** Effective Calls target per rep per month (set by management; the sheet's own cell is not used). */
 export const CALLS_TARGET_PER_MONTH = 1440;

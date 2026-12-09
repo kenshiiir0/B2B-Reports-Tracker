@@ -11,7 +11,7 @@ export type TrackerLinks = { values: string; tlb: string; billing: string; calls
 export function KpiCards({ m, links, pace }: { m: RepMetrics; links?: TrackerLinks; pace?: number }) {
   return (
     <StatGrid>
-      <StatTile label="Revenue" icon="revenue" actual={m.values.total} target={m.target.values} fmt={peso} pace={pace} href={links?.values} sub={`1.1 stretch: ${peso(m.target.stretch)}`} />
+      <StatTile label="Revenue" icon="revenue" actual={m.values.total} target={m.target.values} fmt={peso} pace={pace} href={links?.values} sub={`110% target: ${peso(m.target.stretch)}`} />
       <StatTile label="TLB" icon="tlb" actual={m.tlb.total} target={m.target.tlb} fmt={num} pace={pace} href={links?.tlb} sub="distinct items billed" />
       <StatTile label="Billing Efficiency" icon="billing" actual={m.billing.total} target={m.target.billing} fmt={num} pace={pace} href={links?.billing} sub="distinct customers billed" />
       <StatTile label="Effective Calls" icon="calls" actual={m.calls.total} target={m.target.calls} fmt={num} pace={pace} href={links?.calls} sub="distinct customers called" />
@@ -55,12 +55,12 @@ export function ValuesTable({ m, editable, year, month, stats = true }: { m: Rep
           {editable && <div className="mt-3 text-right"><Button variant="outline">Save commitments</Button></div>}
         </form>
         {stats && <dl className="space-y-3 text-sm">
-          <Stat label="Monthly target" value={peso(m.target.values)} />
-          <Stat label="1.1 stretch target" value={peso(m.target.stretch)} />
+          <Stat label="Monthly target (100%)" value={peso(m.target.values)} />
+          <Stat label="110% target" value={peso(m.target.stretch)} />
           <Stat label="Achieved" value={peso(m.values.total)} />
           <Stat label="Balance to do (BTD)" value={peso(btd)} strong />
           <Stat label="% achievement" value={pct(m.values.total, m.target.values)} strong />
-          <Stat label="% of stretch" value={pct(m.values.total, m.target.stretch)} />
+          <Stat label="% of 110% target" value={pct(m.values.total, m.target.stretch)} />
         </dl>}
       </div>
     </Card>

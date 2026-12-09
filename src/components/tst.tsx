@@ -80,7 +80,7 @@ export function RevenueTst({ rows, total }: { rows: TstRow[]; total: RepMetrics 
         <tr>
           <Th bg={BG.revenue} first>SALES PERSON</Th>
           <Th bg={BG.revenue}>TARGET</Th>
-          <Th bg={BG.revenue}>1.1</Th>
+          <Th bg={BG.revenue}>110%</Th>
           {WEEKS.map((w) => <Th key={w} bg={BG.revenue}>{w}</Th>)}
           <Th bg={BG.revenue}>{"TOTAL\nACH"}</Th>
           <Th bg={BG.revenue}>%AGE</Th>

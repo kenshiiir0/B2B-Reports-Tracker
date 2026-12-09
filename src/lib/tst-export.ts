@@ -5,7 +5,7 @@ import { WEEKS, workingDaysLeft } from "./period";
 /**
  * The Overview as an Excel file in the same layout as the B2B SALES TRACKER "<MON>_TST" sheet:
  * REVENUE, TLB, BILLING EFFICIENCY and EFFECTIVE CALLS blocks with live formulas
- * (1.1, TOTAL ACH, %AGE, BTD, DT, Grand Total), plus a "<MONTH>_NEW BRANDS" sheet.
+ * (110% = TARGET × 1.1, TOTAL ACH, %AGE, BTD, DT, Grand Total), plus a "<MONTH>_NEW BRANDS" sheet.
  * REVENUE ends at BTD and TLB has no DT, the same as the tables on screen.
  * Formulas also carry their computed result, so the file shows numbers even before Excel recalculates.
  */
@@ -67,7 +67,7 @@ function revenueBlock(ws: ExcelJS.Worksheet, start: number, rows: { rep: Rep; m:
   title(ws, start, "REVENUE", C.revenue);
   const h = start + 1;
   header(ws, h, [
-    ["SALES PERSON", C.revenue], ["TARGET", C.revenue], ["1.1", C.revenue],
+    ["SALES PERSON", C.revenue], ["TARGET", C.revenue], ["110%", C.revenue],
     ["W1", C.revenue], ["W2", C.revenue], ["W3", C.revenue], ["W4", C.revenue],
     ["TOTAL\nACH", C.revenue], ["%AGE", C.revenue], ["BTD", C.revenue],
   ]);
