@@ -18,7 +18,7 @@ export type CompanyRanking = {
   b2b: number;
   companyTotal: number;
   /** Per day with company sales, newest first. */
-  days: { date: string; b2b: number; rank: number | null; of: number; mtdRank: number | null }[];
+  days: { date: string; b2b: number; rank: number | null; of: number }[];
   asOf: string; // last day counted
 };
 
@@ -66,7 +66,6 @@ export async function computeCompanyRanking(year: number, month: number): Promis
       b2b: totals.get(KEEP_CHANNEL) ?? 0,
       rank: placeOf(totals, KEEP_CHANNEL),
       of: [...totals.values()].filter((v) => v > 0).length,
-      mtdRank: placeOf(mtd, KEEP_CHANNEL),
     });
   }
 
@@ -82,4 +81,4 @@ export async function computeCompanyRanking(year: number, month: number): Promis
   };
 }
 
-export const getCompanyRanking = cached("company-ranking-v2", computeCompanyRanking);
+export const getCompanyRanking = cached("company-ranking-v3", computeCompanyRanking);
