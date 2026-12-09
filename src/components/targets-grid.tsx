@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 /**
@@ -31,6 +32,11 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
   const [sums, setSums] = useState<Record<string, number>>({});
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [dirty, setDirty] = useState(0);
+  /** Undo history: one entry per cell edit (the value the cell had before it). */
+  const [history, setHistory] = useState<{ name: string; label: string; before: string }[]>([]);
+  const focusValue = useRef(new Map<string, string>());
+  const { confirm, notify } = useConfirm();
+  const cell = (name: string) => tableRef.current?.querySelector<HTMLInputElement>(`input[name="${CSS.escape(name)}"]`);
 
   /** Totals, the unsaved count and the zero / changed marks, all read from the cells themselves. */
   const recompute = useCallback(() => {
@@ -56,7 +62,7 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
     recompute();
     // after a save, React resets the form to the (new) loaded values
     const form = tableRef.current?.closest("form");
-    const onReset = () => setTimeout(recompute, 0);
+    const onReset = () => setTimeout(() => { setHistory([]); recompute(); }, 0);
     form?.addEventListener("reset", onReset);
     return () => form?.removeEventListener("reset", onReset);
   }, [recompute, rows]);
@@ -68,6 +74,34 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
+
+  /** Undo the last cell edit (any cell, newest first). */
+  function undo() {
+    const last = history.at(-1);
+    if (!last) return;
+    const el = cell(last.name);
+    if (el) {
+      el.value = last.before;
+      el.focus({ preventScroll: false });
+      el.select();
+    }
+    setHistory((h) => h.slice(0, -1));
+    recompute();
+  }
+
+  /** Put every cell back to the saved targets (asks first). */
+  async function clearEdits() {
+    const ok = await confirm({
+      title: "Clear all your edits?",
+      message: `${dirty} changed ${dirty === 1 ? "cell goes" : "cells go"} back to the saved targets. Nothing is saved or deleted.`,
+      confirmLabel: "Yes, clear edits", tone: "danger",
+    });
+    if (!ok) return;
+    tableRef.current?.querySelectorAll<HTMLInputElement>("input[data-col]").forEach((el) => { el.value = el.defaultValue; });
+    setHistory([]);
+    recompute();
+    notify("Edits cleared. The table shows the saved targets again.");
+  }
 
   /** Enter = next rep in the same column, Shift+Enter = previous rep. Tab moves right (browser default). */
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -113,8 +147,21 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
                         name={`${c.key}_${r.id}`} data-col={c.key} data-row={ri} data-label={`${r.shortName} · ${c.label}`}
                         defaultValue={show(v)} placeholder="0" inputMode="decimal" autoComplete="off"
                         readOnly={!canEdit} tabIndex={canEdit ? undefined : -1}
-                        onFocus={canEdit ? (e) => { e.currentTarget.value = e.currentTarget.value.replace(/,/g, ""); e.currentTarget.select(); } : undefined}
-                        onBlur={canEdit ? (e) => { const n = parse(e.currentTarget.value); if (e.currentTarget.value.trim() && Number.isFinite(n)) e.currentTarget.value = show(n); recompute(); } : undefined}
+                        onFocus={canEdit ? (e) => {
+                          const el = e.currentTarget;
+                          focusValue.current.set(el.name, el.value);
+                          el.value = el.value.replace(/,/g, ""); el.select();
+                        } : undefined}
+                        onBlur={canEdit ? (e) => {
+                          const el = e.currentTarget;
+                          const n = parse(el.value);
+                          if (el.value.trim() && Number.isFinite(n)) el.value = show(n);
+                          const before = focusValue.current.get(el.name) ?? el.defaultValue;
+                          if ((parse(before) || 0) !== (parse(el.value) || 0) || (!Number.isFinite(n) && el.value !== before)) {
+                            setHistory((h) => [...h, { name: el.name, label: el.dataset.label ?? el.name, before }]);
+                          }
+                          recompute();
+                        } : undefined}
                         onChange={recompute}
                         onKeyDown={canEdit ? onKeyDown : undefined}
                         className={`${c.width} w-full rounded-[4px] border px-2 py-1.5 text-right tabular-nums text-slate-900 outline-none transition-colors placeholder:text-[#94A3B8] data-[zero=true]:text-[#94A3B8] ${
@@ -157,7 +204,24 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
             <kbd className="rounded border border-slate-200 bg-slate-50 px-1">Shift</kbd>+<kbd className="rounded border border-slate-200 bg-slate-50 px-1">Enter</kbd> previous ·{" "}
             <kbd className="rounded border border-slate-200 bg-slate-50 px-1">Tab</kbd> next column
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={undo} disabled={!history.length}
+              title={history.length ? `Undo: ${history.at(-1)!.label} back to ${history.at(-1)!.before || "0"}` : "Nothing to undo"}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-[#1EA0DA] hover:text-[#1EA0DA] disabled:pointer-events-none disabled:opacity-40">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M9 14 4 9l5-5" strokeLinecap="round" strokeLinejoin="round" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" strokeLinecap="round" />
+              </svg>
+              Undo{history.length > 1 ? ` (${history.length})` : ""}
+            </button>
+            <button type="button" onClick={clearEdits} disabled={!dirty}
+              title={dirty ? "Put every cell back to the saved targets" : "No edits to clear"}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-red-300 hover:text-red-600 disabled:pointer-events-none disabled:opacity-40">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+              </svg>
+              Clear edits
+            </button>
+            <span className="mx-1 h-6 w-px bg-[#E2E8F0]" aria-hidden="true" />
             {dirty > 0 ? (
               <span className="inline-flex items-center gap-1.5 text-sm text-amber-700">
                 <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />
