@@ -9,7 +9,7 @@ const CELL = "px-3 align-middle";
 const dash = <span className="text-slate-400">—</span>;
 
 /** One employee's sales per day, one sheet week at a time (opens on the week of `asOf`); rank = place among the reps who billed that day. */
-export function RepDays({ days, asOf, name }: { days: RepDay[]; asOf: string; name: string }) {
+export function RepDays({ days, asOf }: { days: RepDay[]; asOf: string }) {
   const lastDay = Number(asOf.slice(8));
   const ym = asOf.slice(0, 8); // "YYYY-MM-"
   const [week, setWeek] = useState(DAY_WEEKS.findLast((x) => x.from <= lastDay)!.w);
@@ -25,7 +25,7 @@ export function RepDays({ days, asOf, name }: { days: RepDay[]; asOf: string; na
   return (
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-700">{name}&apos;s sales per day</h3>
+        <h3 className="text-sm font-semibold text-slate-700">Sales per day, one week at a time</h3>
         <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="tablist">
           {DAY_WEEKS.map((x) => (
             <button
