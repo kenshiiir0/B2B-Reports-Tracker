@@ -10,8 +10,8 @@ type Result = {
 
 /** What the bottom-right panel shows. */
 type Status =
-  | { state: "running"; pct: number; label: string; auto: boolean }
-  | { state: "done"; text: string; warn?: string }
+  | { state: "running"; pct: number; label: string; auto: boolean; history?: boolean }
+  | { state: "done"; text: string; warn?: string; history?: boolean }
   | { state: "error"; text: string };
 
 // The auto-sync slot this browser tab already tried. Kept outside the component so going back to the
@@ -35,6 +35,38 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
     const t = setTimeout(() => setStatus(null), 8000);
     return () => clearTimeout(t);
   }, [status]);
+
+  // A history back-fill (npm run backfill) runs outside the browser: follow its saved progress.
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  useEffect(() => {
+    let stop = false;
+    let seen: number | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const res = await fetch("/api/zoho/sync/status", { cache: "no-store" });
+        const { backfill: b } = res.ok ? await res.json() : { backfill: null };
+        if (stop) return;
+        if (b && !busyRef.current) {
+          if (b.status === "running") {
+            seen = b.id;
+            setStatus({ state: "running", pct: b.pct, label: b.label, auto: false, history: true });
+          } else if (seen === b.id) {
+            // Only report the finish to someone who watched it run.
+            seen = null;
+            setStatus(b.status === "success" ? { state: "done", text: b.label, history: true } : { state: "error", text: b.label });
+            router.refresh();
+          }
+        }
+        timer = setTimeout(poll, b?.status === "running" ? 4000 : 60_000);
+      } catch {
+        if (!stop) timer = setTimeout(poll, 60_000);
+      }
+    }
+    void poll();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [router]);
 
   async function run(auto = false) {
     setBusy(true);
@@ -127,8 +159,8 @@ function SyncPanel({ status, onClose }: { status: Status; onClose: () => void })
     <div role="status" aria-live="polite" className={`fixed right-4 bottom-4 z-50 w-80 rounded-xl border ${tone} bg-white p-4 text-left shadow-xl`}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-slate-900">
-          {status.state === "running" && (status.auto ? "Scheduled sync with Zoho Books" : "Syncing with Zoho Books")}
-          {status.state === "done" && <span className="text-green-700">✓ Up to date with Zoho Books</span>}
+          {status.state === "running" && (status.history ? "Loading history from Zoho Books" : status.auto ? "Scheduled sync with Zoho Books" : "Syncing with Zoho Books")}
+          {status.state === "done" && <span className="text-green-700">✓ {status.history ? "History loaded from Zoho Books" : "Up to date with Zoho Books"}</span>}
           {status.state === "error" && <span className="text-red-700">Sync failed</span>}
         </p>
         {status.state !== "running" && (
@@ -144,7 +176,9 @@ function SyncPanel({ status, onClose }: { status: Status; onClose: () => void })
             <span className="truncate">{status.label}</span>
             <span className="font-medium tabular-nums text-slate-700">{status.pct}%</span>
           </div>
-          <p className="mt-2 text-xs text-slate-400">Numbers on this page may not match Zoho until this finishes.</p>
+          <p className="mt-2 text-xs text-slate-400">
+            {status.history ? "Past months fill in as each one finishes. This page can be closed; the load keeps going." : "Numbers on this page may not match Zoho until this finishes."}
+          </p>
         </>
       ) : (
         <>

@@ -139,7 +139,7 @@ export const syncLogs = pgTable("sync_logs", {
   id: serial("id").primaryKey(),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
   triggeredBy: integer("triggered_by").references(() => users.id, { onDelete: "set null" }),
-  mode: text("mode").notNull().default("manual"), // manual | auto
+  mode: text("mode").notNull().default("manual"), // manual | auto | cli | backfill (history load, see scripts/backfill.ts)
   rangeStart: date("range_start"),
   rangeEnd: date("range_end"),
   invoicesFetched: integer("invoices_fetched").notNull().default(0),
@@ -150,6 +150,10 @@ export const syncLogs = pgTable("sync_logs", {
   errorMessage: text("error_message"),
   /** Listed only invoices changed since the previous sync (false = full listing of the range). */
   incremental: boolean("incremental").notNull().default(false),
+  /** Live progress of a long run (the history back-fill), for the on-screen bar. */
+  progressPct: integer("progress_pct"),
+  progressLabel: text("progress_label"),
+  progressAt: timestamp("progress_at", { withTimezone: true }),
 });
 
 // ---------- small admin-controlled settings ----------

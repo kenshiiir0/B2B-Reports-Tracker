@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { db, s } from "@/db";
 import {
   BRAND_ALIASES, CHANNEL_ALIASES, COMPANY_FETCH_LIMIT_WEB, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
@@ -93,8 +93,10 @@ export async function syncZohoInvoices(opts: {
   start: string;
   end: string;
   triggeredBy: number | null;
-  mode: "manual" | "auto" | "cli";
+  mode: "manual" | "auto" | "cli" | "backfill";
   full?: boolean;
+  /** Most other-department invoices to open this run (default: 300 on the web, all from the CLI). */
+  companyLimit?: number;
   /** List only invoices changed after this time (see incrementalSince). Not with `full`. */
   since?: Date | null;
   onProgress?: SyncProgress;
@@ -236,7 +238,7 @@ export async function syncZohoInvoices(opts: {
  * and the next run continues. Rows whose invoice was voided, deleted or moved out of the range go.
  */
 async function syncCompanyInvoices(
-  opts: { start: string; end: string; mode: "manual" | "auto" | "cli"; full?: boolean; incremental: boolean },
+  opts: { start: string; end: string; mode: "manual" | "auto" | "cli" | "backfill"; full?: boolean; companyLimit?: number; incremental: boolean },
   summaries: ZohoInvoiceSummary[],
   subTotals: Map<string, number>,
   progress: SyncProgress,
@@ -263,7 +265,7 @@ async function syncCompanyInvoices(
         const k = known.get(i.invoice_id);
         return !k || k.ch !== channel || k.lm?.getTime() !== new Date(i.last_modified_time).getTime();
       });
-  const limit = opts.mode === "cli" ? Infinity : COMPANY_FETCH_LIMIT_WEB;
+  const limit = opts.companyLimit ?? (opts.mode === "manual" || opts.mode === "auto" ? COMPANY_FETCH_LIMIT_WEB : Infinity);
   const needDetail = stale.filter(({ i }) => !subTotals.has(i.invoice_id));
   const fetchNow = new Set(needDetail.slice(0, limit).map(({ i }) => i.invoice_id));
   const todo = stale.filter(({ i }) => subTotals.has(i.invoice_id) || fetchNow.has(i.invoice_id));
@@ -317,10 +319,11 @@ export async function reassignByAlias(zohoName: string, userId: number) {
  */
 export async function incrementalSince(): Promise<Date | null> {
   const d = db();
+  // History back-fills cover old months only, so they say nothing about the current window.
   const [last] = await d.select({ at: s.syncLogs.syncedAt }).from(s.syncLogs)
-    .where(eq(s.syncLogs.status, "success")).orderBy(sql`${s.syncLogs.syncedAt} desc`).limit(1);
+    .where(and(eq(s.syncLogs.status, "success"), ne(s.syncLogs.mode, "backfill"))).orderBy(sql`${s.syncLogs.syncedAt} desc`).limit(1);
   const [lastFull] = await d.select({ at: s.syncLogs.syncedAt }).from(s.syncLogs)
-    .where(and(eq(s.syncLogs.status, "success"), eq(s.syncLogs.incremental, false)))
+    .where(and(eq(s.syncLogs.status, "success"), eq(s.syncLogs.incremental, false), ne(s.syncLogs.mode, "backfill")))
     .orderBy(sql`${s.syncLogs.syncedAt} desc`).limit(1);
   if (!last || !lastFull || Date.now() - lastFull.at.getTime() > 24 * 3600_000) return null;
   return new Date(last.at.getTime() - 10 * 60_000);
@@ -330,8 +333,19 @@ export async function lastSuccessfulSync() {
   const [row] = await db()
     .select()
     .from(s.syncLogs)
-    .where(eq(s.syncLogs.status, "success"))
+    .where(and(eq(s.syncLogs.status, "success"), ne(s.syncLogs.mode, "backfill")))
     .orderBy(sql`${s.syncLogs.syncedAt} desc`)
+    .limit(1);
+  return row ?? null;
+}
+
+/** A history back-fill that is still running (progress saved in the last 3 minutes), for the on-screen bar. */
+export async function runningBackfill() {
+  const [row] = await db()
+    .select({ id: s.syncLogs.id, pct: s.syncLogs.progressPct, label: s.syncLogs.progressLabel, at: s.syncLogs.progressAt, status: s.syncLogs.status })
+    .from(s.syncLogs)
+    .where(and(eq(s.syncLogs.mode, "backfill"), sql`${s.syncLogs.progressAt} > now() - interval '3 minutes'`))
+    .orderBy(sql`${s.syncLogs.progressAt} desc`)
     .limit(1);
   return row ?? null;
 }
