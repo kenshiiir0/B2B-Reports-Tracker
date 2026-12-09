@@ -8,6 +8,7 @@ import type { Role } from "@/db/schema";
  */
 export const PAGES = [
   { key: "admin.overview", label: "Overview (whole team, TST blocks)", group: "Team", href: "/admin" },
+  { key: "admin.team", label: "Team (one employee's performance)", group: "Team", href: "/admin/team" },
   { key: "team.values", label: "Team Revenue", group: "Team", href: "/team/values" },
   { key: "team.tlb", label: "Team TLB & New Brands", group: "Team", href: "/team/tlb" },
   { key: "team.billing", label: "Team Billing Efficiency", group: "Team", href: "/team/billing" },
@@ -37,7 +38,7 @@ export const isPageKey = (k: string): k is PageKey => KEY_SET.has(k);
 export const ROLE_DEFAULTS: Record<Role, readonly PageKey[]> = {
   rep: ["me.overview", "me.values", "me.tlb", "me.billing", "me.calls", "me.invoices"],
   admin: [
-    "admin.overview", "team.values", "team.tlb", "team.billing", "team.calls",
+    "admin.overview", "admin.team", "team.values", "team.tlb", "team.billing", "team.calls",
     "admin.invoices", "admin.calls", "targets.view", "admin.settings", "zoho.sync", "export.tst",
   ],
   hr: [], // unused role

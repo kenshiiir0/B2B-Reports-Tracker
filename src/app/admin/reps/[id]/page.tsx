@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/rbac";
 export default async function AdminRepView({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ ym?: string; p?: string }>;
 }) {
-  await requirePage("admin.overview", "team.values", "team.tlb", "team.billing", "team.calls");
+  await requirePage("admin.overview", "admin.team", "team.values", "team.tlb", "team.billing", "team.calls");
   const { id: raw } = await params;
   const id = Number(raw);
   if (!Number.isInteger(id)) notFound();

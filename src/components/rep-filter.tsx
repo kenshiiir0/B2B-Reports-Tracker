@@ -2,8 +2,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Select } from "./ui";
 
-export function RepFilter({ reps, value, extra = [], allLabel = "All reps" }: {
-  reps: { id: number; shortName: string }[]; value: string; extra?: { value: string; label: string }[]; allLabel?: string;
+export function RepFilter({ reps, value, extra = [], allLabel = "All reps", noAll }: {
+  reps: { id: number; shortName: string }[]; value: string; extra?: { value: string; label: string }[]; allLabel?: string; noAll?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -19,7 +19,7 @@ export function RepFilter({ reps, value, extra = [], allLabel = "All reps" }: {
         router.push(`${pathname}?${q}`);
       }}
     >
-      <option value="">{allLabel}</option>
+      {!noAll && <option value="">{allLabel}</option>}
       {reps.map((r) => <option key={r.id} value={r.id}>{r.shortName}</option>)}
       {extra.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
     </Select>

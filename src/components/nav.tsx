@@ -27,6 +27,7 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
   const sections: NavSection[] = [
     { links: pick([
       { key: "admin.overview", href: "/admin", label: "Overview", icon: "home" },
+      { key: "admin.team", href: "/admin/team", label: "Team", icon: "users" },
       { key: "me.overview", href: "/me", label: bothOverviews ? "My overview" : "Overview", icon: "home" },
     ]) },
     { title: "Team trackers", links: pick(TEAM_TRACKERS) },
