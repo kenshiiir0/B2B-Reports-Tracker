@@ -3,8 +3,9 @@
  *   npm run backfill -- 2025-01 2026-10                 B2B invoices only (other departments stay as they are)
  *   npm run backfill -- 2025-01 2026-10 --company 4000  also open up to 4,000 other-department invoices
  *
- * Zoho Books allows ~10,000 API calls a day for the whole organization (shared with Inventory/Expense),
- * so big loads are split over days. Safe to run again: stored, unchanged invoices are skipped.
+ * Zoho Books allows ~10,000 API calls a day for the whole organization (shared with Inventory/Expense).
+ * The load watches Zoho's remaining count and stops while RESERVE calls are still left; it resets at
+ * midnight Manila. Safe to run again: stored, unchanged invoices are skipped.
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -13,6 +14,10 @@ import { eq } from "drizzle-orm";
 import { db, s } from "../src/db";
 import { monthRange } from "../src/lib/period";
 import { syncZohoInvoices } from "../src/lib/sync";
+import { setDailyCallFloor, ZohoBudgetError, zohoCallsRemaining } from "../src/lib/zoho";
+
+/** Calls always left for the organization's other Zoho systems; the load stops at this point. */
+const RESERVE = 3000;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -27,6 +32,7 @@ async function main() {
   for (let [y, m] = from.split("-").map(Number); y * 12 + m <= Number(to.slice(0, 4)) * 12 + Number(to.slice(5)); m === 12 ? (y++, m = 1) : m++) months.push({ y, m });
   months.reverse(); // newest first: the most useful months are ready soonest
 
+  setDailyCallFloor(RESERVE);
   const d = db();
   const [log] = await d.insert(s.syncLogs).values({
     mode: "backfill", status: "running",
@@ -69,9 +75,9 @@ async function main() {
     console.log(`\n${done}`);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const limit = /limit|exceed|429/i.test(msg);
+    const limit = e instanceof ZohoBudgetError || /limit|exceed|429/i.test(msg);
     const text = limit
-      ? "Zoho's daily API limit was reached. Run it again tomorrow; it continues where it stopped."
+      ? `Paused to keep ${zohoCallsRemaining() ?? 0} of Zoho's daily calls for other systems. It continues on the next run.`
       : `Stopped: ${msg}. Run it again; it continues where it stopped.`;
     await d.update(s.syncLogs).set({ status: "error", errorMessage: msg, progressLabel: text, progressAt: new Date() }).where(eq(s.syncLogs.id, log.id));
     throw e;

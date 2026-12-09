@@ -273,12 +273,24 @@ async function syncCompanyInvoices(
   const toOpen = todo.filter(({ i }) => !subTotals.has(i.invoice_id));
   let opened = 0;
   progress(50, toOpen.length ? `Opening ${toOpen.length} invoice(s) from other departments…` : "Company ranking up to date");
-  await mapLimit(toOpen, 4, async ({ i }) => {
-    subTotals.set(i.invoice_id, Number((await getInvoice(i.invoice_id)).sub_total ?? 0));
-    progress(50 + Math.round((++opened / toOpen.length) * 45), `Other departments ${opened} of ${toOpen.length}`);
-  });
+  // Stopped part-way (e.g. the history load's daily-call floor): keep what was opened, then stop.
+  let stoppedBy: unknown = null;
+  try {
+    await mapLimit(toOpen, 4, async ({ i }) => {
+      if (stoppedBy) return;
+      try {
+        subTotals.set(i.invoice_id, Number((await getInvoice(i.invoice_id)).sub_total ?? 0));
+      } catch (e) {
+        stoppedBy ??= e;
+        return;
+      }
+      progress(50 + Math.round((++opened / toOpen.length) * 45), `Other departments ${opened} of ${toOpen.length}`);
+    });
+  } catch (e) {
+    stoppedBy ??= e;
+  }
 
-  const rows = todo.map(({ i, channel }) => ({
+  const rows = todo.filter(({ i }) => subTotals.has(i.invoice_id)).map(({ i, channel }) => ({
     invoiceId: i.invoice_id,
     invoiceDate: i.date,
     channel,
@@ -294,6 +306,8 @@ async function syncCompanyInvoices(
       },
     });
   }
+
+  if (stoppedBy) throw stoppedBy;
 
   // Listed but no longer counted (voided, prefix removed) always go; unlisted rows go only on a full listing.
   const live = new Set(keep.map(({ i }) => i.invoice_id));

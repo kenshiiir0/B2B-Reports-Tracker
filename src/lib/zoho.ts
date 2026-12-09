@@ -58,13 +58,28 @@ async function accessToken() {
   return cached.token;
 }
 
+/**
+ * Zoho Books allows ~10,000 calls a day for the whole organization (header x-rate-limit-limit), shared with
+ * Inventory, Expense and other integrations. A history load sets a floor so it stops while plenty is left.
+ */
+let callFloor: number | null = null;
+let remaining: number | null = null;
+export function setDailyCallFloor(n: number | null) { callFloor = n; }
+export const zohoCallsRemaining = () => remaining;
+export class ZohoBudgetError extends Error {}
+
 async function zget<T>(path: string, query: Record<string, string> = {}, attempt = 0): Promise<T> {
+  if (callFloor !== null && remaining !== null && remaining <= callFloor) {
+    throw new ZohoBudgetError(`Zoho daily API limit: only ${remaining} calls left for the organization today`);
+  }
   const base = process.env.ZOHO_API_URL || "https://www.zohoapis.com/books/v3";
   const qs = new URLSearchParams({ organization_id: env("ZOHO_ORGANIZATION_ID"), ...query });
   const res = await fetch(`${base}${path}?${qs}`, {
     headers: { Authorization: `Zoho-oauthtoken ${await accessToken()}` },
     cache: "no-store",
   });
+  const left = Number(res.headers.get("x-rate-limit-remaining"));
+  if (res.headers.has("x-rate-limit-remaining") && Number.isFinite(left)) remaining = left;
   if (res.status === 429 && attempt < 4) {
     await new Promise((r) => setTimeout(r, 2000 * (attempt + 1))); // Zoho: ~100 requests/min/org
     return zget<T>(path, query, attempt + 1);
