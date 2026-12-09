@@ -12,6 +12,8 @@ const TEAM_TRACKERS: Item[] = [
   { key: "team.tlb", href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
   { key: "team.billing", href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
   { key: "team.calls", href: "/team/calls", label: "Effective Calls", icon: "calls" },
+  { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
+  { key: "admin.calls", href: "/admin/calls", label: "Call Feed", icon: "feed" },
 ];
 const MY_TRACKERS: Item[] = [
   { key: "me.values", href: "/me/values", label: "Revenue", icon: "revenue" },
@@ -34,10 +36,6 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
     { title: "My trackers", links: pick([
       { key: "me.overview", href: "/me", label: bothOverviews ? "My overview" : "Overview", icon: "home" },
       ...MY_TRACKERS,
-    ]) },
-    { title: "Records", links: pick([
-      { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
-      { key: "admin.calls", href: "/admin/calls", label: "Call Feed", icon: "feed" },
     ]) },
     { title: "Setup", links: [
       ...pick([
