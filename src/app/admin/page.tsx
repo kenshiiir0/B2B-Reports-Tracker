@@ -1,7 +1,7 @@
 import { MonthPicker } from "@/components/month-picker";
 import { CompanyRanking } from "@/components/company-ranking";
 import { SyncButton } from "@/components/sync-button";
-import { Card, CardHeader, PageTitle } from "@/components/ui";
+import { PageTitle } from "@/components/ui";
 import { CountTst, RevenueTst } from "@/components/tst";
 import { StatGrid, StatTile } from "@/components/stat";
 import { dateTime, num, peso } from "@/lib/format";
@@ -37,7 +37,16 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6">
       <PageTitle title="Overview" eyebrow="Admin" period={{ year, month }} subtitle="The whole B2B team this month: each tile opens that tracker." action={
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2">
+          {user.access.has("zoho.sync") && zohoConfigured() && (
+            <SyncButton
+              lastSynced={last ? dateTime(last.syncedAt) : null}
+              defaultStart={cur.start}
+              defaultEnd={cur.end}
+              lastSyncedAt={last ? new Date(last.syncedAt).toISOString() : null}
+              autoEnabled
+            />
+          )}
           {/* plain link: the route returns the file as a download */}
           {user.access.has("export.tst") && <a
             href={`/api/export/tst?ym=${ymString(year, month)}`}
@@ -61,18 +70,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
       {ranking && <CompanyRanking r={ranking} />}
 
-      {user.access.has("zoho.sync") && <Card>
-        <CardHeader title="Zoho Books sync" description={zohoConfigured() ? "B2B invoices in full · other departments only as date, channel and amount, for the company ranking · Void/Draft excluded" : "Zoho credentials not set in .env.local — sync is disabled"} />
-        <div className="px-5 py-4">
-          <SyncButton
-            lastSynced={last ? dateTime(last.syncedAt) : null}
-            defaultStart={cur.start}
-            defaultEnd={cur.end}
-            lastSyncedAt={last ? new Date(last.syncedAt).toISOString() : null}
-            autoEnabled={zohoConfigured()}
-          />
-        </div>
-      </Card>}
 
       <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
         <div>
