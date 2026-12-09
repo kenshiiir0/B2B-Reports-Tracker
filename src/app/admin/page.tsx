@@ -1,7 +1,8 @@
 import { MonthPicker } from "@/components/month-picker";
 import { CompanyRanking } from "@/components/company-ranking";
 import { SyncButton } from "@/components/sync-button";
-import { PageTitle } from "@/components/ui";
+import { Card, CardHeader, PageTitle } from "@/components/ui";
+import { YoyRevenue } from "@/components/yoy-revenue";
 import { CountTst, RevenueTst } from "@/components/tst";
 import { StatGrid, StatTile } from "@/components/stat";
 import { dateTime, num, peso } from "@/lib/format";
@@ -9,6 +10,7 @@ import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
 import { monthPace, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requirePage } from "@/lib/rbac";
 import { getCompanyRanking } from "@/lib/ranking";
+import { getYoy } from "@/lib/yoy";
 import { lastSuccessfulSync } from "@/lib/sync";
 import { cached } from "@/lib/cache";
 import { zohoConfigured } from "@/lib/zoho";
@@ -22,8 +24,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   // Company ranking: admins and super admins only, even if someone else is given this page.
   const seesRanking = user.role === "admin" || user.role === "superadmin";
   // one batched request for every tracker + one for the sync status (+ the ranking), all at once
-  const [{ reps, metrics }, last, ranking] = await Promise.all([
-    getMonthlyMetrics(year, month), cachedLastSync(), seesRanking ? getCompanyRanking(year, month) : null,
+  const [{ reps, metrics }, last, ranking, yoy] = await Promise.all([
+    getMonthlyMetrics(year, month), cachedLastSync(), seesRanking ? getCompanyRanking(year, month) : null, getYoy(year),
   ]);
   const ym = ymString(year, month);
   const rows = reps.map((r) => ({ id: r.id, name: r.shortName, m: metrics.get(r.id)! }));
@@ -68,6 +70,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <StatTile label="Billing Efficiency" icon="billing" actual={total.billing.total} target={total.target.billing} fmt={num} pace={pace} href={user.access.has("team.billing") ? `/team/billing?ym=${ym}` : undefined} />
         <StatTile label="Effective Calls" icon="calls" actual={total.calls.total} target={total.target.calls} fmt={num} pace={pace} href={user.access.has("team.calls") ? `/team/calls?ym=${ym}` : undefined} />
       </StatGrid>
+
+      <Card>
+        <CardHeader
+          title={`Revenue: ${year} vs ${year - 1}`}
+          description="What the whole B2B team achieved each month (every B2B invoice, net of VAT), against the same month last year. The running month compares the same days."
+        />
+        <YoyRevenue data={yoy} selectedMonth={month} />
+      </Card>
 
       {ranking && <CompanyRanking r={ranking} />}
 
