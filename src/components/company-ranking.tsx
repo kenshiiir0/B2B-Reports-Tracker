@@ -15,66 +15,67 @@ function Stat({ label, children, sub }: { label: string; children: ReactNode; su
   );
 }
 
-const amount = (n: number) => (n ? Math.round(n).toLocaleString("en-PH") : "—");
-const TH = "border-b border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-600";
-const TD = "border-b border-slate-100 px-3 py-2.5 text-sm whitespace-nowrap tabular-nums";
-const FOOT = "border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm font-bold whitespace-nowrap tabular-nums text-[#0F172A]";
-
-/** Share of company sales: a thin bar and the whole-number percent (the sheet's CONT). */
-function ShareBar({ share, us }: { share: number; us?: boolean }) {
-  return (
-    <span className="inline-flex items-center justify-end gap-2">
-      <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-        <span className={`block h-full rounded-full ${us ? "bg-[#1EA0DA]" : "bg-slate-400"}`} style={{ width: `${Math.min(100, share * 100)}%` }} />
-      </span>
-      <span className="w-9 text-right">{Math.round(share * 100)}%</span>
-    </span>
-  );
+// Excel's default 3-colour scale (lowest red, 50th percentile yellow, highest green), as on the sheet's CONT column.
+const RED = [248, 105, 107], YELLOW = [255, 235, 132], GREEN = [99, 190, 123];
+function scaleColor(v: number, all: number[]) {
+  const sorted = [...all].sort((a, b) => a - b);
+  const min = sorted[0], max = sorted[sorted.length - 1];
+  const mid = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  const mix = (a: number[], b: number[], t: number) => a.map((x, k) => Math.round(x + (b[k] - x) * Math.min(1, Math.max(0, t))));
+  const c = v <= mid ? mix(RED, YELLOW, mid > min ? (v - min) / (mid - min) : 1) : mix(YELLOW, GREEN, max > mid ? (v - mid) / (max - mid) : 1);
+  return `rgb(${c.join(",")})`;
 }
+
+const amount = (n: number) => (n ? Math.round(n).toLocaleString("en-PH") : "");
+// Sheet-style cells (same borders as the TST blocks)
+const XH = "border border-slate-400 px-3 py-1.5 text-center text-sm font-bold text-slate-900";
+const XD = "border border-slate-300 px-3 py-1.5 text-sm tabular-nums";
 
 /** The export pivot "Sum of Item Total" by CHANNEL × WEEK, with Grand Total and CONT (share). */
 function ChannelPivot({ r }: { r: Ranking }) {
   // Weeks shown: every week of a past month; up to the current week this month.
   const lastWeek = Math.min(4, Math.ceil(Number(r.asOf.slice(8)) / 7));
   const weeks = (["W1", "W2", "W3", "W4"] as const).slice(0, lastWeek);
+  const shares = r.pivot.map((p) => (r.companyTotal ? p.total / r.companyTotal : 0));
+  const scale = [...shares, 1];
   const weekTotal = (w: (typeof weeks)[number]) => r.pivot.reduce((a, p) => a + p.weeks[w], 0);
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
+    <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
           <tr>
-            <th className={`${TH} text-left`}>Channel</th>
-            {weeks.map((w) => <th key={w} className={`${TH} text-right`}>{w}</th>)}
-            <th className={`${TH} text-right`}>Total</th>
-            <th className={`${TH} text-right`}>Share (CONT)</th>
+            <th className={`${XH} text-left`} style={{ backgroundColor: "#DDEBF7" }}>Sum of Item Total</th>
+            <th className={`${XH} text-left`} style={{ backgroundColor: "#DDEBF7" }} colSpan={weeks.length + 1}>WEEK</th>
+            <th className={XH} />
+          </tr>
+          <tr>
+            <th className={`${XH} min-w-36`}>CHANNEL</th>
+            {weeks.map((w) => <th key={w} className={`${XH} min-w-32`}>{w}</th>)}
+            <th className={`${XH} min-w-32`}>Grand Total</th>
+            <th className={`${XH} min-w-20`}>CONT</th>
           </tr>
         </thead>
         <tbody>
-          {r.pivot.map((p) => {
+          {r.pivot.map((p, k) => {
             const us = p.channel === "B2B";
             return (
-              <tr key={p.channel} className={us ? "bg-[#F0F9FF]" : "hover:bg-slate-50/70"}>
-                <td className={`${TD} font-medium text-slate-900`}>
-                  <span className="inline-flex items-center gap-2">
-                    {p.channel}
-                    {us && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800">Your team</span>}
-                  </span>
+              <tr key={p.channel} className={us ? "font-bold text-red-600" : "font-semibold text-slate-900"}>
+                <td className={`${XD} text-center`}>{p.channel}</td>
+                {weeks.map((w) => <td key={w} className={`${XD} text-right`}>{amount(p.weeks[w])}</td>)}
+                <td className={`${XD} text-right`}>{amount(p.total)}</td>
+                <td className={`${XD} text-right text-slate-900`} style={{ backgroundColor: scaleColor(shares[k], scale) }}>
+                  {Math.round(shares[k] * 100)}%
                 </td>
-                {weeks.map((w) => <td key={w} className={`${TD} text-right ${p.weeks[w] ? "text-slate-700" : "text-slate-400"}`}>{amount(p.weeks[w])}</td>)}
-                <td className={`${TD} text-right font-semibold text-slate-900`}>{amount(p.total)}</td>
-                <td className={`${TD} text-right text-slate-700`}><ShareBar share={r.companyTotal ? p.total / r.companyTotal : 0} us={us} /></td>
               </tr>
             );
           })}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td className={FOOT}>Grand Total</td>
-            {weeks.map((w) => <td key={w} className={`${FOOT} text-right`}>{amount(weekTotal(w))}</td>)}
-            <td className={`${FOOT} text-right`}>{amount(r.companyTotal)}</td>
-            <td className={`${FOOT} text-right`}>100%</td>
+          <tr className="font-bold text-slate-900" style={{ backgroundColor: "#DDEBF7" }}>
+            <td className={`${XD} text-center`}>Grand Total</td>
+            {weeks.map((w) => <td key={w} className={`${XD} text-right`}>{amount(weekTotal(w))}</td>)}
+            <td className={`${XD} text-right`}>{amount(r.companyTotal)}</td>
+            <td className={`${XD} text-right`} style={{ backgroundColor: scaleColor(1, scale) }}>100%</td>
           </tr>
-        </tfoot>
+        </tbody>
       </table>
     </div>
   );
@@ -106,16 +107,12 @@ export function CompanyRanking({ r }: { r: Ranking }) {
             <Stat label="Company total">{peso(r.companyTotal)}</Stat>
           </div>
 
-          {/* 60 / 40 on wide screens, stacked below that */}
-          <div className="grid gap-6 xl:grid-cols-5">
-            <section className="min-w-0 xl:col-span-3">
-              <h3 className="mb-2 text-sm font-semibold text-slate-700">All departments</h3>
-              <ChannelPivot r={r} />
-            </section>
-            <div className="min-w-0 xl:col-span-2">
-              <DayRanking days={r.days} asOf={r.asOf} />
-            </div>
-          </div>
+          <section>
+            <h3 className="mb-2 text-sm font-semibold text-slate-700">All departments, same layout as the export pivot</h3>
+            <ChannelPivot r={r} />
+          </section>
+
+          <DayRanking days={r.days} asOf={r.asOf} />
         </div>
       )}
     </Card>

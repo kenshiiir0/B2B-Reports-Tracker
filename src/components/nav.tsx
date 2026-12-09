@@ -1,49 +1,42 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { signOut } from "@/auth";
-import { Icon, Sidebar, type IconName, type NavLink, type NavSection } from "@/components/sidebar-links";
-import { ScopeSwitch } from "@/components/scope-switch";
+import { Icon, Sidebar, type NavLink, type NavSection } from "@/components/sidebar-links";
 import { ROLE_LABEL, type PageKey } from "@/lib/access";
 import { getCurrentUser } from "@/lib/rbac";
 
 // Each person only gets links to pages they are allowed to open (lib/access.ts; checked again on every page).
 // Tracker names follow the B2B SALES TRACKER sheet's blocks: REVENUE, TLB, BILLING EFFICIENCY, EFFECTIVE CALLS.
-// One "Trackers" list: a link opens the team page when the person may see it, else their own page.
-// Someone who may see both switches with the Team view / My view control at the top of the page (ScopeBar).
-type Side = { key: PageKey; href: string };
-type Tracker = { label: string; icon: IconName; team?: Side; my?: Side };
-export const TRACKERS: Tracker[] = [
-  { label: "Overview", icon: "home", team: { key: "admin.overview", href: "/admin" }, my: { key: "me.overview", href: "/me" } },
-  { label: "Team", icon: "users", team: { key: "admin.team", href: "/admin/team" } },
-  { label: "Revenue", icon: "revenue", team: { key: "team.values", href: "/team/values" }, my: { key: "me.values", href: "/me/values" } },
-  { label: "TLB & New Brands", icon: "tlb", team: { key: "team.tlb", href: "/team/tlb" }, my: { key: "me.tlb", href: "/me/tlb" } },
-  { label: "Billing Efficiency", icon: "billing", team: { key: "team.billing", href: "/team/billing" }, my: { key: "me.billing", href: "/me/billing" } },
-  { label: "Effective Calls", icon: "calls", team: { key: "team.calls", href: "/team/calls" }, my: { key: "me.calls", href: "/calls" } },
-  { label: "Invoices", icon: "invoice", team: { key: "admin.invoices", href: "/admin/invoices" }, my: { key: "me.invoices", href: "/me/invoices" } },
-  { label: "Call Feed", icon: "feed", team: { key: "admin.calls", href: "/admin/calls" } },
+type Item = NavLink & { key: PageKey | PageKey[] };
+const TEAM_TRACKERS: Item[] = [
+  { key: "team.values", href: "/team/values", label: "Revenue", icon: "revenue" },
+  { key: "team.tlb", href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
+  { key: "team.billing", href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
+  { key: "team.calls", href: "/team/calls", label: "Effective Calls", icon: "calls" },
+  { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
+  { key: "admin.calls", href: "/admin/calls", label: "Call Feed", icon: "feed" },
+];
+const MY_TRACKERS: Item[] = [
+  { key: "me.values", href: "/me/values", label: "Revenue", icon: "revenue" },
+  { key: "me.tlb", href: "/me/tlb", label: "TLB & New Brands", icon: "tlb" },
+  { key: "me.billing", href: "/me/billing", label: "Billing Efficiency", icon: "billing" },
+  { key: "me.calls", href: "/calls", label: "Effective Calls", icon: "calls" },
+  { key: "me.invoices", href: "/me/invoices", label: "Invoices", icon: "invoice" },
 ];
 
-function trackerLinks(access: Set<PageKey>): NavLink[] {
-  return TRACKERS.flatMap((t) => {
-    const team = t.team && access.has(t.team.key) ? t.team : undefined;
-    const my = t.my && access.has(t.my.key) ? t.my : undefined;
-    const main = team ?? my;
-    if (!main) return [];
-    return [{ href: main.href, label: t.label, icon: t.icon, match: team && my ? [my.href] : undefined }];
-  });
-}
-
-/** Pairs [team page, my page] this person may open both sides of (for the Team view / My view switch). */
-export function scopePairs(access: Set<PageKey>): [string, string][] {
-  return TRACKERS.flatMap((t) =>
-    t.team && t.my && access.has(t.team.key) && access.has(t.my.key) ? [[t.team.href, t.my.href] as [string, string]] : []);
-}
-
 function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
-  const pick = (items: (NavLink & { key: PageKey | PageKey[] })[]): NavLink[] =>
+  const pick = (items: Item[]): NavLink[] =>
     items.filter((i) => [i.key].flat().some((k) => access.has(k))).map(({ href, label, icon }) => ({ href, label, icon }));
+  const bothOverviews = access.has("admin.overview") && access.has("me.overview");
   const sections: NavSection[] = [
-    { title: "Trackers", links: trackerLinks(access) },
+    { links: pick([
+      { key: "admin.overview", href: "/admin", label: "Overview", icon: "home" },
+      { key: "admin.team", href: "/admin/team", label: "Team", icon: "users" },
+    ]) },
+    { title: "My trackers", links: pick([
+      { key: "me.overview", href: "/me", label: bothOverviews ? "My overview" : "Overview", icon: "home" },
+      ...MY_TRACKERS,
+    ]) },
+    { title: "Team trackers", links: pick(TEAM_TRACKERS) },
     { title: "Setup", links: [
       ...pick([
         { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
@@ -56,19 +49,6 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
     ] },
   ];
   return sections.filter((sec) => sec.links.length > 0);
-}
-
-/** Team view / My view switch above the page, only on trackers where this person may see both. */
-export async function ScopeBar() {
-  const user = await getCurrentUser();
-  if (!user) return null;
-  const pairs = scopePairs(user.access);
-  if (!pairs.length) return null;
-  return (
-    <Suspense fallback={null}>
-      <ScopeSwitch pairs={pairs} />
-    </Suspense>
-  );
 }
 
 export async function Nav() {

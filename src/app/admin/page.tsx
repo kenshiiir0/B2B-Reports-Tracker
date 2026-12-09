@@ -3,8 +3,7 @@ import { CompanyRanking } from "@/components/company-ranking";
 import { SyncButton } from "@/components/sync-button";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
 import { YoyRevenue } from "@/components/yoy-revenue";
-import { B2bBadge, CountTst, KpiSummaryTst, RevenueTst } from "@/components/tst";
-import { PillTabs } from "@/components/tabs";
+import { CountTst, RevenueTst } from "@/components/tst";
 import { StatGrid, StatTile } from "@/components/stat";
 import { dateTime, num, peso } from "@/lib/format";
 import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
@@ -83,40 +82,17 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       {ranking && <CompanyRanking r={ranking} />}
 
 
-      <Card className="overflow-hidden">
-        <CardHeader
-          title={
-            <span className="inline-flex flex-wrap items-center gap-2">
-              Team Performance
-              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600">{MON[month - 1]}_TST</span>
-              <B2bBadge />
-            </span>
-          }
-          description="Each rep's weekly numbers against target, as on the tracker sheet. Green = target reached or on pace for today; red = behind pace."
-        />
-        <PillTabs
-          aside={user.access.has("admin.team") ? <p className="text-xs text-slate-500">Open Team in the sidebar for one employee.</p> : undefined}
-          tabs={[
-            { key: "revenue", label: "Revenue", content: <RevenueTst embedded rows={rows} total={total} pace={pace} /> },
-            {
-              key: "tlb", label: "TLB",
-              content: <CountTst embedded title="TLB" rows={rows} total={total} pace={pace} pick={(m) => m.tlb} target={(m) => m.target.tlb}
-                note="Each week counts distinct items billed; Total ACH counts an item once for the month." />,
-            },
-            {
-              key: "billing", label: "Billing Efficiency",
-              content: <CountTst embedded title="Billing Efficiency" rows={rows} total={total} pace={pace} daysLeft={daysLeft} pick={(m) => m.billing} target={(m) => m.target.billing}
-                note="Each week counts distinct customers billed; Total ACH counts a customer once for the month." />,
-            },
-            {
-              key: "calls", label: "Effective Calls",
-              content: <CountTst embedded title="Effective Calls" rows={rows} total={total} pace={pace} daysLeft={daysLeft} pick={(m) => m.calls} target={(m) => m.target.calls}
-                note="Distinct customers called per week; Total ACH counts a customer once for the month." />,
-            },
-            { key: "all", label: "All KPIs", content: <KpiSummaryTst rows={rows} total={total} pace={pace} /> },
-          ]}
-        />
-      </Card>
+      <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
+        <div>
+          <p className="text-xs font-semibold tracking-wider text-teal-700 uppercase">Same layout as the sheet</p>
+          <h2 className="text-xl font-bold text-slate-900">{MON[month - 1]}_TST</h2>
+        </div>
+        <p className="text-sm text-slate-500">Open Team in the sidebar to see one employee.</p>
+      </div>
+      <RevenueTst rows={rows} total={total} />
+      <CountTst title="TLB" tone="tlb" rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb} />
+      <CountTst title="BILLING EFFICIENCY" tone="billing" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.billing} target={(m) => m.target.billing} />
+      <CountTst title="EFFECTIVE CALLS" tone="calls" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.calls} target={(m) => m.target.calls} />
     </div>
   );
 }
