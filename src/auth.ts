@@ -88,7 +88,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
     /**
-     * Sign-in gate, evaluated in proxy.ts. Changing a temporary password is optional (key icon in the sidebar). Which pages each account may open is checked on the page itself
+     * Sign-in gate, evaluated in proxy.ts. Changing a temporary password is optional (My profile, /account). Which pages each account may open is checked on the page itself
      * (lib/rbac.ts requirePage), from the database, so access changes apply without signing in again.
      */
     authorized({ auth, request }) {
