@@ -38,15 +38,26 @@ export async function POST(req: Request) {
     }
   }
 
-  try {
-    const result = await syncZohoInvoices({
-      start, end, triggeredBy: user.id, mode: parsed.data.auto ? "auto" : "manual",
-      // the default window syncs only what changed; an explicit range lists everything in it
-      since: parsed.data.start || parsed.data.end ? null : await incrementalSince(),
-    });
-    revalidateTag(DATA_TAG, { expire: 0 }); // new invoices: the next page load reads fresh numbers
-    return NextResponse.json({ ok: true, ...result });
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Sync failed" }, { status: 500 });
-  }
+  // Streamed as one JSON object per line, so the page can show a progress bar:
+  // {"type":"progress","pct":40,"label":"…"} … then {"type":"done",…result} or {"type":"error","error":"…"}.
+  const since = parsed.data.start || parsed.data.end ? null : await incrementalSince(); // explicit range: list everything
+  const enc = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (o: object) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+      try {
+        const result = await syncZohoInvoices({
+          start, end, triggeredBy: user.id, mode: parsed.data.auto ? "auto" : "manual", since,
+          onProgress: (pct, label) => send({ type: "progress", pct, label }),
+        });
+        revalidateTag(DATA_TAG, { expire: 0 }); // new invoices: the next page load reads fresh numbers
+        send({ type: "done", ok: true, incremental: !!since, ...result });
+      } catch (e) {
+        send({ type: "error", error: e instanceof Error ? e.message : "Sync failed" });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
 }

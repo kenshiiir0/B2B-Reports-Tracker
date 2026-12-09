@@ -6,6 +6,9 @@ import {
 import { weekBucketForDate } from "./period";
 import { getInvoice, listInvoices, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
 
+/** Progress for the on-screen bar: overall percent (0–100) and what is happening. */
+export type SyncProgress = (pct: number, label: string) => void;
+
 export type SyncResult = {
   syncLogId: number;
   fetched: number;
@@ -94,7 +97,9 @@ export async function syncZohoInvoices(opts: {
   full?: boolean;
   /** List only invoices changed after this time (see incrementalSince). Not with `full`. */
   since?: Date | null;
+  onProgress?: SyncProgress;
 }): Promise<SyncResult> {
+  const progress: SyncProgress = opts.onProgress ?? (() => {});
   const since = opts.full ? null : opts.since ?? null;
   const d = db();
   const [log] = await d
@@ -104,6 +109,7 @@ export async function syncZohoInvoices(opts: {
 
   try {
     const aliases = await aliasMap();
+    progress(3, since ? "Asking Zoho Books for invoices changed since the last sync…" : "Reading the invoice list from Zoho Books…");
     const summaries = await listInvoices(opts.start, opts.end, since ?? undefined);
 
     const candidates = summaries.filter(keepFromSummary);
@@ -125,6 +131,8 @@ export async function syncZohoInvoices(opts: {
     const subTotals = new Map<string, number>(); // B2B details already opened, reused for the company ranking
     let upserted = 0;
     const lateDrops: string[] = [];
+    let opened = 0;
+    progress(10, changed.length ? `Opening ${changed.length} B2B invoice(s)…` : "No B2B changes");
 
     await mapLimit(changed, 4, async (summary) => {
       const inv = await getInvoice(summary.invoice_id);
@@ -182,6 +190,7 @@ export async function syncZohoInvoices(opts: {
           : []),
       ]);
       upserted++;
+      progress(10 + Math.round((++opened / changed.length) * 40), `B2B invoices ${opened} of ${changed.length}`);
     });
 
     // An invoice that was B2B/active before but is now void/draft/other channel must disappear.
@@ -192,7 +201,8 @@ export async function syncZohoInvoices(opts: {
       removed = del.length;
     }
 
-    const company = await syncCompanyInvoices({ ...opts, incremental: !!since }, summaries, subTotals);
+    const company = await syncCompanyInvoices({ ...opts, incremental: !!since }, summaries, subTotals, progress);
+    progress(98, "Saving…");
 
     const result: SyncResult = {
       syncLogId: log.id,
@@ -229,6 +239,7 @@ async function syncCompanyInvoices(
   opts: { start: string; end: string; mode: "manual" | "auto" | "cli"; full?: boolean; incremental: boolean },
   summaries: ZohoInvoiceSummary[],
   subTotals: Map<string, number>,
+  progress: SyncProgress,
 ) {
   const d = db();
   const keep = summaries
@@ -257,8 +268,12 @@ async function syncCompanyInvoices(
   const fetchNow = new Set(needDetail.slice(0, limit).map(({ i }) => i.invoice_id));
   const todo = stale.filter(({ i }) => subTotals.has(i.invoice_id) || fetchNow.has(i.invoice_id));
 
-  await mapLimit(todo.filter(({ i }) => !subTotals.has(i.invoice_id)), 4, async ({ i }) => {
+  const toOpen = todo.filter(({ i }) => !subTotals.has(i.invoice_id));
+  let opened = 0;
+  progress(50, toOpen.length ? `Opening ${toOpen.length} invoice(s) from other departments…` : "Company ranking up to date");
+  await mapLimit(toOpen, 4, async ({ i }) => {
     subTotals.set(i.invoice_id, Number((await getInvoice(i.invoice_id)).sub_total ?? 0));
+    progress(50 + Math.round((++opened / toOpen.length) * 45), `Other departments ${opened} of ${toOpen.length}`);
   });
 
   const rows = todo.map(({ i, channel }) => ({

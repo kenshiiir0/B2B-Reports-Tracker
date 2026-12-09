@@ -3,7 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AUTO_SYNC_LABEL, autoSyncDue, lastAutoSlot } from "@/lib/auto-sync";
 
-type Result = { upserted: number; unchanged: number; skipped: number; removed: number; fetched: number; unmapped: string[] };
+type Result = {
+  upserted: number; unchanged: number; skipped: number; removed: number; fetched: number; unmapped: string[];
+  incremental?: boolean; company?: { updated: number; pending: number };
+};
+
+/** What the bottom-right panel shows. */
+type Status =
+  | { state: "running"; pct: number; label: string; auto: boolean }
+  | { state: "done"; text: string; warn?: string }
+  | { state: "error"; text: string };
 
 // The auto-sync slot this browser tab already tried. Kept outside the component so going back to the
 // Overview (which mounts the button again, sometimes from an older copy of the page) can't start another.
@@ -18,30 +27,64 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
   const ran = useRef(false);
+  // The finished panel closes itself after a few seconds; errors stay until closed.
+  useEffect(() => {
+    if (status?.state !== "done") return;
+    const t = setTimeout(() => setStatus(null), 8000);
+    return () => clearTimeout(t);
+  }, [status]);
 
   async function run(auto = false) {
     setBusy(true);
-    setMsg(auto ? { ok: true, text: `Auto-syncing: scheduled sync (${AUTO_SYNC_LABEL}) hasn't run yet…` } : null);
+    setStatus({ state: "running", pct: 0, label: "Connecting to Zoho Books…", auto });
     try {
       const res = await fetch("/api/zoho/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(auto ? { auto: true } : {}),
       });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Sync failed");
-      if (j.skipped) return setMsg(null);
-      const r = j as Result;
-      setMsg({
-        ok: true,
-        text: `Fetched ${r.fetched} · updated ${r.upserted} · unchanged ${r.unchanged} · skipped ${r.skipped} · removed ${r.removed}` +
-          (r.unmapped.length ? ` · Unmapped sales person: ${r.unmapped.join(", ")}` : ""),
+      // Errors before the sync starts, and "not due" auto-syncs, come back as plain JSON.
+      if (!res.headers.get("content-type")?.includes("ndjson")) {
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.error ?? "Sync failed");
+        return setStatus(null);
+      }
+      // The sync itself streams one JSON object per line: progress …, then done or error.
+      const reader = res.body!.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let final: (Result & { type: "done" }) | null = null;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const m = JSON.parse(line);
+          if (m.type === "progress") setStatus({ state: "running", pct: m.pct, label: m.label, auto });
+          else if (m.type === "error") throw new Error(m.error);
+          else if (m.type === "done") final = m;
+        }
+      }
+      if (!final) throw new Error("The sync stopped before it finished. Try again.");
+      const changed = final.upserted + final.removed + (final.company?.updated ?? 0);
+      setStatus({
+        state: "done",
+        text: changed
+          ? `${final.upserted} B2B invoice(s) updated, ${final.removed} removed, ${final.company?.updated ?? 0} for the company ranking.`
+          : "No changes since the last sync.",
+        warn: [
+          final.unmapped.length ? `Sales person not linked to a rep: ${final.unmapped.join(", ")}.` : "",
+          final.company?.pending ? `${final.company.pending} other-department invoice(s) will finish on the next sync.` : "",
+        ].filter(Boolean).join(" ") || undefined,
       });
       router.refresh();
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : "Sync failed" });
+      setStatus({ state: "error", text: e instanceof Error ? e.message : "Sync failed" });
     } finally {
       setBusy(false);
     }
@@ -72,8 +115,42 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
         {busy ? "Syncing…" : "Sync Zoho"}
       </button>
       <p className="text-xs text-slate-500">Last synced {lastSynced ?? "never"}</p>
-      {msg && (
-        <p className={`max-w-md text-right text-xs ${msg.ok ? "text-slate-600" : "text-red-600"}`}>{msg.text}</p>
+      {status && <SyncPanel status={status} onClose={() => setStatus(null)} />}
+    </div>
+  );
+}
+
+/** Bottom-right panel: progress bar while syncing, then "up to date" or the error. */
+function SyncPanel({ status, onClose }: { status: Status; onClose: () => void }) {
+  const tone = status.state === "error" ? "border-red-200" : status.state === "done" ? "border-green-200" : "border-slate-200";
+  return (
+    <div role="status" aria-live="polite" className={`fixed right-4 bottom-4 z-50 w-80 rounded-xl border ${tone} bg-white p-4 text-left shadow-xl`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-semibold text-slate-900">
+          {status.state === "running" && (status.auto ? "Scheduled sync with Zoho Books" : "Syncing with Zoho Books")}
+          {status.state === "done" && <span className="text-green-700">✓ Up to date with Zoho Books</span>}
+          {status.state === "error" && <span className="text-red-700">Sync failed</span>}
+        </p>
+        {status.state !== "running" && (
+          <button type="button" onClick={onClose} aria-label="Close" className="-mt-1 text-lg leading-none text-slate-400 hover:text-slate-700">×</button>
+        )}
+      </div>
+      {status.state === "running" ? (
+        <>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={status.pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${Math.max(3, status.pct)}%` }} />
+          </div>
+          <div className="mt-2 flex justify-between gap-2 text-xs text-slate-500">
+            <span className="truncate">{status.label}</span>
+            <span className="font-medium tabular-nums text-slate-700">{status.pct}%</span>
+          </div>
+          <p className="mt-2 text-xs text-slate-400">Numbers on this page may not match Zoho until this finishes.</p>
+        </>
+      ) : (
+        <>
+          <p className={`mt-1 text-sm ${status.state === "error" ? "text-red-600" : "text-slate-600"}`}>{status.text}</p>
+          {status.state === "done" && status.warn && <p className="mt-1 text-xs text-amber-700">{status.warn}</p>}
+        </>
       )}
     </div>
   );
