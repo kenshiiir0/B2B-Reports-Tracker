@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { peso } from "@/lib/format";
-import { dayLabel, ordinal } from "@/lib/rank-format";
+import { dateOnly, ordinal, weekdayName } from "@/lib/rank-format";
 import type { CompanyRanking } from "@/lib/ranking";
 
 const WEEKS = [
@@ -61,9 +61,10 @@ export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf:
       </div>
       <div className="overflow-hidden rounded-lg border border-slate-200">
         <table className="w-full table-fixed text-sm">
-          <colgroup><col /><col className="w-48" /><col className="w-40" /></colgroup>
+          <colgroup><col className="w-40" /><col /><col className="w-48" /><col className="w-40" /></colgroup>
           <thead>
             <tr className="h-9 bg-slate-50 text-xs font-medium text-slate-500">
+              <th className={`${CELL} text-left font-medium`}>Date</th>
               <th className={`${CELL} text-left font-medium`}>Day</th>
               <th className={`${CELL} text-right font-medium`}>B2B sales</th>
               <th className={`${CELL} text-center font-medium`}>Rank</th>
@@ -72,7 +73,8 @@ export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf:
           <tbody>
             {rows.map((d) => (
               <tr key={d.date} className="h-10 border-t border-slate-100">
-                <td className={`${CELL} whitespace-nowrap text-slate-700`}>{dayLabel(d.date)}</td>
+                <td className={`${CELL} whitespace-nowrap text-slate-700`}>{dateOnly(d.date)}</td>
+                <td className={`${CELL} whitespace-nowrap text-slate-500`}>{weekdayName(d.date)}</td>
                 <td className={`${CELL} text-right tabular-nums`}>{d.b2b ? peso(d.b2b) : <span className="text-slate-400">—</span>}</td>
                 <td className={`${CELL} text-center`}><RankPill rank={d.rank} of={d.of || undefined} /></td>
               </tr>
