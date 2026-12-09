@@ -20,7 +20,7 @@ export default async function SentEmailsPage() {
   const d = db();
   const [settings, people, logs] = await Promise.all([
     getEmailSettings(),
-    d.select({ id: s.users.id, name: s.users.shortName, fullName: s.users.fullName, email: s.users.email, role: s.users.role })
+    d.select({ id: s.users.id, name: s.users.shortName, fullName: s.users.fullName, email: s.users.email, workEmail: s.users.workEmail, role: s.users.role })
       .from(s.users).where(eq(s.users.isActive, true)).orderBy(asc(s.users.id)),
     d.select({
       id: s.emailLogs.id, createdAt: s.emailLogs.createdAt, sentAt: s.emailLogs.sentAt, kind: s.emailLogs.kind, slot: s.emailLogs.slot,
@@ -32,7 +32,7 @@ export default async function SentEmailsPage() {
   const senders = senderIds.length
     ? new Map((await d.select({ id: s.users.id, name: s.users.shortName }).from(s.users).where(inArray(s.users.id, senderIds))).map((u) => [u.id, u.name]))
     : new Map<number, string>();
-  const nameOf = new Map(people.map((p) => [p.email, p.name]));
+  const nameOf = new Map(people.flatMap((p) => [[p.email, p.name], [p.workEmail ?? p.email, p.name]] as [string, string][]));
   const who = (list: string[]) => list.map((e) => nameOf.get(e) ?? e).join(", ");
   const kindLabel = (k: string, slot: string | null) => (k === "scheduled" ? `Scheduled ${slot?.slice(11) === "12:00" ? "12:00 nn" : "4:00 pm"}` : KIND[k] ?? k);
 
@@ -51,7 +51,7 @@ export default async function SentEmailsPage() {
             </>}
           />
           <EmailSettingsForm
-            people={people.map((p) => ({ id: p.id, name: p.name, email: p.email, role: ROLE_LABEL[p.role] }))}
+            people={people.map((p) => ({ id: p.id, name: p.name, email: p.workEmail || p.email, role: ROLE_LABEL[p.role] }))}
             toUserIds={settings.toUserIds} ccUserIds={settings.ccUserIds} enabled={settings.enabled}
           />
         </Card>

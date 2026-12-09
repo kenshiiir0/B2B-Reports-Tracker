@@ -26,13 +26,13 @@ export async function getEmailSettings(): Promise<EmailSettings> {
 }
 export const saveEmailSettings = (v: EmailSettings) => setSetting(EMAIL_SETTINGS_KEY, v);
 
-/** Email addresses of the chosen accounts that are still active (To wins over CC). */
+/** Email addresses (work email, else sign-in email) of the chosen accounts that are still active (To wins over CC). */
 async function recipients(settings: EmailSettings) {
   const ids = [...settings.toUserIds, ...settings.ccUserIds];
   const rows = ids.length
-    ? await db().select({ id: s.users.id, email: s.users.email }).from(s.users).where(and(inArray(s.users.id, ids), eq(s.users.isActive, true)))
+    ? await db().select({ id: s.users.id, email: s.users.email, workEmail: s.users.workEmail }).from(s.users).where(and(inArray(s.users.id, ids), eq(s.users.isActive, true)))
     : [];
-  const byId = new Map(rows.map((r) => [r.id, r.email]));
+  const byId = new Map(rows.map((r) => [r.id, r.workEmail || r.email]));
   const to = settings.toUserIds.map((id) => byId.get(id)).filter((e): e is string => !!e);
   const cc = settings.ccUserIds.filter((id) => !settings.toUserIds.includes(id)).map((id) => byId.get(id)).filter((e): e is string => !!e);
   return { to, cc };

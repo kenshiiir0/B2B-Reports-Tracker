@@ -26,8 +26,8 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
 
 export async function sendTest(): Promise<SendState> {
   const me = await requireSuperadmin();
-  const [u] = await db().select({ email: s.users.email }).from(s.users).where(eq(s.users.id, me.id)).limit(1);
-  const result = await sendProgressEmail({ kind: "test", triggeredBy: me.id, testTo: u?.email });
+  const [u] = await db().select({ email: s.users.email, workEmail: s.users.workEmail }).from(s.users).where(eq(s.users.id, me.id)).limit(1);
+  const result = await sendProgressEmail({ kind: "test", triggeredBy: me.id, testTo: u ? u.workEmail || u.email : undefined });
   revalidatePath("/admin/emails");
   return { result };
 }

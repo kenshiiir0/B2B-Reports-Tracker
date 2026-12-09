@@ -15,6 +15,8 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   shortName: text("short_name").notNull(), // nickname — used as column header on the team views
   email: text("email").notNull().unique(),
+  /** Where the app sends this person email; set on My profile or Manage Accounts. Empty = the sign-in email. */
+  workEmail: text("work_email"),
   passwordHash: text("password_hash").notNull(),
   role: roleEnum("role").notNull().default("rep"),
   zohoSalespersonName: text("zoho_salesperson_name"), // primary Zoho tag (informational; mapping lives in user_aliases)

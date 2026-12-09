@@ -60,6 +60,7 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
         <div><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" required autoFocus /></div>
         <div><Label htmlFor="shortName">Short name (shown on trackers)</Label><Input id="shortName" name="shortName" required /></div>
         <div><Label htmlFor="email">Email (sign-in)</Label><Input id="email" name="email" type="email" required /></div>
+        <div><Label htmlFor="workEmail">Work email (optional)</Label><Input id="workEmail" name="workEmail" type="email" placeholder="Empty = the sign-in email" /></div>
         <div>
           <Label htmlFor="role">Role</Label>
           <Select id="role" name="role" defaultValue="rep">

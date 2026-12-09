@@ -21,6 +21,9 @@ const details = z.object({
   shortName: z.string().trim().min(1, "Short name is required"),
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   role: z.enum(ROLES),
+  /** Optional: where the app emails this person; empty = the sign-in email. */
+  workEmail: z.string().trim().toLowerCase().email("Enter a valid work email").or(z.literal("")).optional()
+    .transform((v) => v || null),
 });
 
 export type CreateState = { error?: string; created?: { id: number; email: string; password: string } };

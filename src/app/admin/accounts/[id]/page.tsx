@@ -45,6 +45,11 @@ export default async function AccountPage({ params, searchParams }: {
           <div><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" defaultValue={u.fullName} required /></div>
           <div><Label htmlFor="shortName">Short name</Label><Input id="shortName" name="shortName" defaultValue={u.shortName} required /></div>
           <div><Label htmlFor="email">Email (sign-in)</Label><Input id="email" name="email" type="email" defaultValue={u.email} required /></div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="workEmail">Work email (optional)</Label>
+            <Input id="workEmail" name="workEmail" type="email" defaultValue={u.workEmail ?? ""} placeholder={u.email} />
+            <p className="mt-1 text-xs text-slate-500">Where the app sends them email (e.g. the progress email). Empty = the sign-in email. They can also set it on My profile.</p>
+          </div>
           <div>
             <Label htmlFor="role">Role</Label>
             {self ? (
