@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LiveRefresh } from "@/components/live-refresh";
 import { Nav } from "@/components/nav";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Nav />
           <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 md:px-8">{children}</main>
         </div>
+        <LiveRefresh />
       </body>
     </html>
   );
