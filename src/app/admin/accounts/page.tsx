@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { asc } from "drizzle-orm";
-import { CreateAccountForm } from "@/components/account-forms";
+import { NewAccountButton } from "@/components/account-forms";
 import { Badge, Card, CardHeader, PageTitle } from "@/components/ui";
 import { db, s } from "@/db";
 import { effectiveAccess, pagesFor, ROLE_DEFAULTS, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
@@ -13,7 +13,7 @@ export default async function AccountsPage() {
 
   return (
     <div className="space-y-6">
-      <PageTitle eyebrow="Super admin" title="Manage Accounts" subtitle="Create accounts, set roles and choose which pages each person can open." />
+      <PageTitle eyebrow="Super admin" title="Manage Accounts" subtitle="Create accounts, set roles and choose which pages each person can open." action={<NewAccountButton />} />
 
       <Card>
         <CardHeader title="Accounts" description="Open an account to change its details, pages, password or status." />
@@ -47,11 +47,6 @@ export default async function AccountsPage() {
             </tbody>
           </table>
         </div>
-      </Card>
-
-      <Card>
-        <CardHeader title="New account" description="Gets a temporary password, shown once below. Reps also need their Zoho Sales Person so their invoices are counted." />
-        <CreateAccountForm />
       </Card>
     </div>
   );

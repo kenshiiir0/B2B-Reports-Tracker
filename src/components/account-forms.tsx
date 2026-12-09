@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { createAccount, resetAccountPassword, type CreateState, type ResetState } from "@/app/admin/accounts/actions";
 import { Button, Input, Label, Select } from "@/components/ui";
 
@@ -15,12 +15,49 @@ function OneTimePassword({ email, password }: { email?: string; password: string
   );
 }
 
-export function CreateAccountForm() {
+/** "New account" button for the page header; the form opens in a modal (Esc or Cancel closes it). */
+export function NewAccountButton() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [round, setRound] = useState(0); // a fresh, empty form each time it opens
+  const open = () => { setRound((r) => r + 1); ref.current?.showModal(); };
+  const close = () => ref.current?.close();
+  return (
+    <>
+      <Button onClick={open}>
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
+        New account
+      </Button>
+      <dialog ref={ref} aria-labelledby="new-account-title"
+        className="m-auto w-[min(42rem,calc(100vw-2rem))] rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 id="new-account-title" className="font-semibold text-slate-900">New account</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Gets a temporary password, shown once. Reps also need their Zoho Sales Person so their invoices are counted.</p>
+          </div>
+          <button type="button" onClick={close} aria-label="Close" className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" /></svg>
+          </button>
+        </div>
+        <CreateAccountForm key={round} onClose={close} />
+      </dialog>
+    </>
+  );
+}
+
+function CreateAccountForm({ onClose }: { onClose: () => void }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(createAccount, {});
+  if (state.created) {
+    return (
+      <div className="space-y-4 p-5">
+        <OneTimePassword email={state.created.email} password={state.created.password} />
+        <div className="flex justify-end"><Button type="button" onClick={onClose}>Done</Button></div>
+      </div>
+    );
+  }
   return (
     <form action={action} className="space-y-4 p-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" required /></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label htmlFor="fullName">Full name</Label><Input id="fullName" name="fullName" required autoFocus /></div>
         <div><Label htmlFor="shortName">Short name (shown on trackers)</Label><Input id="shortName" name="shortName" required /></div>
         <div><Label htmlFor="email">Email (sign-in)</Label><Input id="email" name="email" type="email" required /></div>
         <div>
@@ -37,8 +74,10 @@ export function CreateAccountForm() {
         </div>
       </div>
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state.created && <OneTimePassword email={state.created.email} password={state.created.password} />}
-      <Button disabled={pending}>{pending ? "Creating…" : "Create account"}</Button>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+        <Button disabled={pending}>{pending ? "Creating…" : "Create account"}</Button>
+      </div>
     </form>
   );
 }
