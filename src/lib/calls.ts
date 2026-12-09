@@ -16,7 +16,7 @@ export const callsPage = cached("calls-page-v1", async (year: number, month: num
     d.select({ n: sql<number>`count(*)::int` }).from(s.callLogs).where(where),
     d.select({
         id: s.callLogs.id, loggedAt: s.callLogs.loggedAt, weekBucket: s.callLogs.weekBucket, hospitalName: s.callLogs.hospitalName,
-        outcome: s.callLogs.outcome, remarks: s.callLogs.remarks, rep: s.users.shortName,
+        remarks: s.callLogs.remarks, rep: s.users.shortName,
       })
       .from(s.callLogs)
       .leftJoin(s.users, eq(s.callLogs.userId, s.users.id))
