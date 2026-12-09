@@ -16,7 +16,7 @@ const loadAccount = unstable_cache(
   async (id: number) => {
     const [u] = await db()
       .select({
-        id: s.users.id, shortName: s.users.shortName, role: s.users.role, isActive: s.users.isActive,
+        id: s.users.id, shortName: s.users.shortName, role: s.users.role, isActive: s.users.isActive, isRep: s.users.isRep,
         accessGrants: s.users.accessGrants, accessDenies: s.users.accessDenies,
       })
       .from(s.users).where(eq(s.users.id, id)).limit(1);
@@ -34,7 +34,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!session?.user) return null;
   const a = await loadAccount(session.user.userId);
   if (!a || !a.isActive) return null;
-  return { id: a.id, role: a.role, shortName: a.shortName, access: effectiveAccess(a.role, a.accessGrants, a.accessDenies) };
+  return { id: a.id, role: a.role, shortName: a.shortName, access: effectiveAccess(a.role, a.accessGrants, a.accessDenies, a.isRep) };
 });
 
 /** Use in every page / server action. Never trust a user id coming from the client. */

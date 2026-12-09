@@ -74,7 +74,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <dl className="divide-y divide-slate-100 px-5 text-sm">
           <Row label="Short name (on trackers)">{u.shortName}</Row>
           <Row label="Email (sign-in)">{u.email}</Row>
-          {u.role === "rep" && (
+          {u.isRep && (
             <Row label="Zoho Sales Person">{aliases.length ? aliases.map((a) => <span key={a.name} className="mr-2 font-mono text-xs">{a.name}</span>) : <span className="text-slate-400">not linked yet: ask the super admin</span>}</Row>
           )}
           <Row label="Account since">{dateTime(u.createdAt)}</Row>

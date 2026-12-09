@@ -18,7 +18,7 @@ export const REP_LINKS = { values: "/me/values", tlb: "/me/tlb", billing: "/me/b
 export async function loadRep(userId: number, year: number, month: number) {
   const { reps, metrics } = await getMonthlyMetrics(year, month, [userId]);
   const rep = reps[0];
-  if (!rep || rep.role !== "rep") notFound();
+  if (!rep || !rep.isRep) notFound();
   return { rep, m: metrics.get(userId)! };
 }
 

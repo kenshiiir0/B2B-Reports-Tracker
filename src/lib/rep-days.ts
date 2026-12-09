@@ -7,10 +7,10 @@ import { monthRange } from "./period";
 export type RepDay = { date: string; sales: number; invoices: number; customers: number; rank: number | null; of: number };
 
 /** Sales per rep per day for a month, all active reps in one query (cached; plain rows so they survive the JSON cache). */
-const loadDailyRows = cached("rep-days-v1", async (year: number, month: number) => {
+const loadDailyRows = cached("rep-days-v2", async (year: number, month: number) => {
   const d = db();
   const { start, end } = monthRange(year, month);
-  const reps = d.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.role, "rep"), eq(s.users.isActive, true)));
+  const reps = d.select({ id: s.users.id }).from(s.users).where(and(eq(s.users.isRep, true), eq(s.users.isActive, true)));
   return await d
     .select({
       userId: s.invoices.userId,

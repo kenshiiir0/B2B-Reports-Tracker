@@ -45,7 +45,7 @@ export async function createAccount(_prev: CreateState, formData: FormData): Pro
   const password = tempPassword();
   try {
     const [u] = await db().insert(s.users).values({
-      ...parsed.data, zohoSalespersonName: zoho,
+      ...parsed.data, isRep: parsed.data.role === "rep" || formData.get("isRep") === "on", zohoSalespersonName: zoho,
       passwordHash: await bcrypt.hash(password, 12), mustChangePassword: true,
     }).returning({ id: s.users.id });
     if (zoho) {
@@ -79,7 +79,8 @@ export async function updateAccount(formData: FormData) {
   if (self && data.role !== u.role) back("error=" + encodeURIComponent("You can't change your own role."));
   const zoho = String(formData.get("zoho") ?? "").trim() || null;
   try {
-    await db().update(s.users).set({ ...data, zohoSalespersonName: zoho }).where(eq(s.users.id, u.id));
+    const isRep = data.role === "rep" || formData.get("isRep") === "on";
+    await db().update(s.users).set({ ...data, isRep, zohoSalespersonName: zoho }).where(eq(s.users.id, u.id));
   } catch (e) {
     if (isUniqueViolation(e)) back("error=" + encodeURIComponent("Another account already uses this email."));
     throw e;
@@ -91,7 +92,7 @@ export async function updateAccount(formData: FormData) {
 export async function saveAccess(formData: FormData) {
   const { u } = await target(formData);
   if (u.role === "superadmin") redirect(`/admin/accounts/${u.id}`); // always has every page
-  const { grants, denies } = diffFromDefaults(u.role, formData.getAll("page").map(String));
+  const { grants, denies } = diffFromDefaults(u.role, formData.getAll("page").map(String), u.isRep);
   await db().update(s.users).set({ accessGrants: grants, accessDenies: denies }).where(eq(s.users.id, u.id));
   changed();
   redirect(`/admin/accounts/${u.id}?saved=access`);

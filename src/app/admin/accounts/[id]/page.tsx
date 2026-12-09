@@ -6,7 +6,7 @@ import { ResetPasswordForm } from "@/components/account-forms";
 import { Badge, Button, Card, CardHeader, Input, Label, PageTitle, Select } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
-import { effectiveAccess, pagesFor, ROLE_DEFAULTS, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { defaultsFor, effectiveAccess, pagesFor, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
 import { requireSuperadmin } from "@/lib/rbac";
 
 const SAVED: Record<string, string> = {
@@ -24,9 +24,9 @@ export default async function AccountPage({ params, searchParams }: {
   if (!u) notFound();
   const { saved, error } = await searchParams;
   const self = u.id === me.id;
-  const access = effectiveAccess(u.role, u.accessGrants, u.accessDenies);
-  const defaults = new Set<string>(ROLE_DEFAULTS[u.role]);
-  const pages = pagesFor(u.role);
+  const access = effectiveAccess(u.role, u.accessGrants, u.accessDenies, u.isRep);
+  const defaults = new Set<string>(defaultsFor(u.role, u.isRep));
+  const pages = pagesFor(u.role, u.isRep);
   const groups = [...new Set(pages.map((p) => p.group))];
   const locked = u.lockedUntil && new Date(u.lockedUntil) > new Date();
 
@@ -57,6 +57,13 @@ export default async function AccountPage({ params, searchParams }: {
               </Select>
             )}
           </div>
+          <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
+            <input type="checkbox" name="isRep" defaultChecked={u.isRep} className="mt-0.5 size-4 accent-teal-700" />
+            <span>
+              <span className="font-medium">Counts as a sales rep</span>
+              <span className="block text-xs text-slate-500">Has their own column on the trackers, TST and export, and their own &quot;My&quot; pages. Always on for the Sales rep role; tick it for an admin who also sells.</span>
+            </span>
+          </label>
           <div className="sm:col-span-2">
             <Label htmlFor="zoho">Zoho Sales Person (label only)</Label>
             <Input id="zoho" name="zoho" defaultValue={u.zohoSalespersonName ?? ""} />

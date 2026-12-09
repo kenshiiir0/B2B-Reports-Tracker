@@ -3,7 +3,7 @@ import { asc } from "drizzle-orm";
 import { NewAccountButton } from "@/components/account-forms";
 import { Badge, Card, CardHeader, PageTitle } from "@/components/ui";
 import { db, s } from "@/db";
-import { effectiveAccess, pagesFor, ROLE_DEFAULTS, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { defaultsFor, effectiveAccess, pagesFor, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
 import { requireSuperadmin } from "@/lib/rbac";
 
 export default async function AccountsPage() {
@@ -23,17 +23,17 @@ export default async function AccountsPage() {
             <tbody>
               {users.filter((u) => u.role !== "hr" || u.isActive).map((u) => {
                 const custom = u.role !== "superadmin" && (u.accessGrants.length > 0 || u.accessDenies.length > 0);
-                const count = effectiveAccess(u.role, u.accessGrants, u.accessDenies).size;
+                const count = effectiveAccess(u.role, u.accessGrants, u.accessDenies, u.isRep).size;
                 const locked = u.lockedUntil && new Date(u.lockedUntil) > now;
                 return (
                   <tr key={u.id}>
                     <td>{u.shortName} <span className="text-slate-400">({u.fullName})</span>{u.id === me.id && <span className="ml-1 text-xs text-slate-400">· you</span>}</td>
                     <td>{u.email}</td>
-                    <td><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></td>
+                    <td><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge>{u.isRep && u.role !== "rep" && <span className="ml-1"><Badge tone="slate">+ Sales rep</Badge></span>}</td>
                     <td>
-                      {u.role === "superadmin" ? "All" : `${count} of ${pagesFor(u.role).length}`}
+                      {u.role === "superadmin" ? "All" : `${count} of ${pagesFor(u.role, u.isRep).length}`}
                       {custom && <span className="ml-2 text-xs text-amber-700">custom</span>}
-                      {!custom && u.role !== "superadmin" && ROLE_DEFAULTS[u.role].length > 0 && <span className="ml-2 text-xs text-slate-400">role default</span>}
+                      {!custom && u.role !== "superadmin" && defaultsFor(u.role, u.isRep).length > 0 && <span className="ml-2 text-xs text-slate-400">role default</span>}
                     </td>
                     <td className="space-x-1">
                       {u.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">switched off</Badge>}

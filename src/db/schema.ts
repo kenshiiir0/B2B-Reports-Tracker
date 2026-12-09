@@ -19,6 +19,8 @@ export const users = pgTable("users", {
   role: roleEnum("role").notNull().default("rep"),
   zohoSalespersonName: text("zoho_salesperson_name"), // primary Zoho tag (informational; mapping lives in user_aliases)
   isActive: boolean("is_active").notNull().default(true),
+  /** Counts as a sales rep (own column on the trackers, own "My" pages), whatever the role: an admin can also sell. Always true for role "rep". */
+  isRep: boolean("is_rep").notNull().default(false),
   // sign-in protection: 5 wrong passwords in a row lock the account for 15 minutes (see auth.ts)
   failedLogins: integer("failed_logins").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),

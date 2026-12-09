@@ -4,7 +4,8 @@ import type { Role } from "@/db/schema";
  * Access points: every page or action a person can be given. Each role has default pages; the super admin
  * can switch single pages on (grants) or off (denies) per account on Manage Accounts.
  * Super admins always have everything, so no one can lock the last manager out.
- * Pages marked repOnly show the person's own numbers, so they only apply to rep accounts.
+ * Pages marked repOnly show the person's own numbers, so they only apply to accounts that count as a sales rep
+ * (users.is_rep: every "rep", plus any admin who also sells; they get the rep pages by default too).
  */
 export const PAGES = [
   { key: "admin.overview", label: "Overview (whole team, TST blocks)", group: "Team", href: "/admin" },
@@ -48,22 +49,27 @@ export const ROLE_DEFAULTS: Record<Role, readonly PageKey[]> = {
 export const ROLE_TONE = { superadmin: "amber", admin: "teal", rep: "slate", hr: "slate" } as const satisfies Record<Role, string>;
 export const ROLE_LABEL: Record<Role, string> = { superadmin: "Super admin", admin: "Admin", rep: "Sales rep", hr: "HR (unused)" };
 
-/** The pages that can be switched on for an account of this role. */
-export const pagesFor = (role: Role): PageDef[] => PAGES.filter((p) => role === "rep" || !("repOnly" in p && p.repOnly));
+/** The pages that can be switched on for an account of this role (own-number pages only if it counts as a rep). */
+export const pagesFor = (role: Role, isRep = role === "rep"): PageDef[] =>
+  PAGES.filter((p) => isRep || !("repOnly" in p && p.repOnly));
 
-/** What an account can open: role defaults + grants - denies (super admins: everything). */
-export function effectiveAccess(role: Role, grants: readonly string[] = [], denies: readonly string[] = []): Set<PageKey> {
-  if (role === "superadmin") return new Set(ROLE_DEFAULTS.superadmin);
-  const allowed = new Set<string>(pagesFor(role).map((p) => p.key));
+/** Default pages: the role's, plus the rep's own pages for an admin who also sells. */
+export const defaultsFor = (role: Role, isRep = role === "rep"): readonly PageKey[] =>
+  isRep && role !== "rep" ? [...ROLE_DEFAULTS[role], ...ROLE_DEFAULTS.rep] : ROLE_DEFAULTS[role];
+
+/** What an account can open: defaults + grants - denies (super admins: everything). */
+export function effectiveAccess(role: Role, grants: readonly string[] = [], denies: readonly string[] = [], isRep = role === "rep"): Set<PageKey> {
+  if (role === "superadmin") return new Set(defaultsFor(role, isRep));
+  const allowed = new Set<string>(pagesFor(role, isRep).map((p) => p.key));
   const out = new Set<PageKey>();
-  for (const k of [...ROLE_DEFAULTS[role], ...grants]) if (allowed.has(k) && !denies.includes(k)) out.add(k as PageKey);
+  for (const k of [...defaultsFor(role, isRep), ...grants]) if (allowed.has(k) && !denies.includes(k)) out.add(k as PageKey);
   return out;
 }
 
 /** Turn the ticked boxes into the smallest grants/denies for this role, so a later role change keeps working. */
-export function diffFromDefaults(role: Role, ticked: readonly string[]) {
-  const defaults = new Set<string>(ROLE_DEFAULTS[role]);
-  const valid = pagesFor(role).map((p) => p.key as string);
+export function diffFromDefaults(role: Role, ticked: readonly string[], isRep = role === "rep") {
+  const defaults = new Set<string>(defaultsFor(role, isRep));
+  const valid = pagesFor(role, isRep).map((p) => p.key as string);
   const on = new Set(ticked.filter((k) => valid.includes(k)));
   return {
     grants: valid.filter((k) => on.has(k) && !defaults.has(k)),

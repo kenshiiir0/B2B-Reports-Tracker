@@ -25,7 +25,7 @@ export type RepMetrics = {
   };
 };
 
-export type Rep = { id: number; shortName: string; fullName: string; role: string };
+export type Rep = { id: number; shortName: string; fullName: string; role: string; isRep: boolean };
 
 const emptyWeekly = (): Weekly => ({ W1: 0, W2: 0, W3: 0, W4: 0, total: 0 });
 
@@ -46,18 +46,18 @@ function blank(userId: number): RepMetrics {
  * All four trackers + New Brands + commitments + targets, for months fromMonth..toMonth of one year.
  * Every query goes to Neon in ONE request (db.batch), because each round trip costs ~300 ms from the office.
  *
- * userIds: those users only (any role). Omitted: all active reps.
+ * userIds: those users only (any role). Omitted: all active reps (users.is_rep, so admins who also sell are in).
  * Returns the reps and, per month, a map userId -> metrics.
  */
 /** The raw query results (cached; see lib/cache.ts). getMetrics shapes them. */
-const loadMetricRows = cached("metrics-v4", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
+const loadMetricRows = cached("metrics-v5", async (year: number, fromMonth: number, toMonth: number, userIds?: number[]) => {
   const d = db();
   const start = monthRange(year, fromMonth).start;
   const end = monthRange(year, toMonth).end;
 
   const whoCond = userIds
     ? inArray(s.users.id, userIds.length ? userIds : [-1])
-    : and(eq(s.users.role, "rep"), eq(s.users.isActive, true))!;
+    : and(eq(s.users.isRep, true), eq(s.users.isActive, true))!;
   const who = d.select({ id: s.users.id }).from(s.users).where(whoCond);
 
   const inRange = between(s.invoices.invoiceDate, start, end);
@@ -74,7 +74,7 @@ const loadMetricRows = cached("metrics-v4", async (year: number, fromMonth: numb
     and(eq(y, year), between(m, fromMonth, toMonth))!;
 
   const [reps, valueRows, tlbMonthRows, billingWeekRows, billingMonthRows, callRows, callMonthRows, brandRows, cmtRows, targetRows] = await d.batch([
-    d.select({ id: s.users.id, shortName: s.users.shortName, fullName: s.users.fullName, role: s.users.role })
+    d.select({ id: s.users.id, shortName: s.users.shortName, fullName: s.users.fullName, role: s.users.role, isRep: s.users.isRep })
       .from(s.users).where(whoCond).orderBy(s.users.id),
 
     // 1. Values + 2. TLB per week (TLB = distinct item names billed that week)
@@ -235,10 +235,10 @@ export function grandTotal(list: RepMetrics[]): RepMetrics {
   return g;
 }
 
-export const activeReps = cached("active-reps-v1", async () => {
+export const activeReps = cached("active-reps-v2", async () => {
   return await db()
     .select({ id: s.users.id, shortName: s.users.shortName, fullName: s.users.fullName })
     .from(s.users)
-    .where(and(eq(s.users.role, "rep"), eq(s.users.isActive, true)))
+    .where(and(eq(s.users.isRep, true), eq(s.users.isActive, true)))
     .orderBy(s.users.id);
 });

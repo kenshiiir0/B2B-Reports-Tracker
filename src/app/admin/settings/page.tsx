@@ -17,7 +17,7 @@ export default async function SettingsPage() {
     d.select({ l: s.syncLogs, by: s.users.shortName }).from(s.syncLogs)
       .leftJoin(s.users, eq(s.syncLogs.triggeredBy, s.users.id)).orderBy(desc(s.syncLogs.syncedAt)).limit(25),
   ]);
-  const reps = users.filter((u) => u.role === "rep");
+  const reps = users.filter((u) => u.isRep);
   const unmapped = [...new Set(syncs.flatMap((x) => x.l.unmappedSalespeople))].filter(
     (n) => !aliases.some((a) => a.a.zohoName.toLowerCase() === n.toLowerCase()),
   );

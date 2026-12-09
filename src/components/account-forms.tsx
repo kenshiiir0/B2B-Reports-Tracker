@@ -68,6 +68,13 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
             <option value="superadmin">Super admin</option>
           </Select>
         </div>
+        <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
+          <input type="checkbox" name="isRep" className="mt-0.5 size-4 accent-teal-700" />
+          <span>
+            <span className="font-medium">Counts as a sales rep</span>
+            <span className="block text-xs text-slate-500">For an admin who also sells. Sales rep accounts always count.</span>
+          </span>
+        </label>
         <div className="sm:col-span-2">
           <Label htmlFor="zoho">Zoho Sales Person (reps, optional)</Label>
           <Input id="zoho" name="zoho" placeholder="e.g. B2B | NEW REP" />
