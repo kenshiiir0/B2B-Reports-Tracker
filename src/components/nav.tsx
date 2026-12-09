@@ -32,11 +32,11 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
       { key: "admin.overview", href: "/admin", label: "Overview", icon: "home" },
       { key: "admin.team", href: "/admin/team", label: "Team", icon: "users" },
     ]) },
-    { title: "Team trackers", links: pick(TEAM_TRACKERS) },
     { title: "My trackers", links: pick([
       { key: "me.overview", href: "/me", label: bothOverviews ? "My overview" : "Overview", icon: "home" },
       ...MY_TRACKERS,
     ]) },
+    { title: "Team trackers", links: pick(TEAM_TRACKERS) },
     { title: "Setup", links: [
       ...pick([
         { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
