@@ -1,7 +1,8 @@
 import { copyTargetsFromPreviousMonth, saveTargets } from "@/app/actions";
 import { ConfirmForm } from "@/components/confirm";
 import { MonthPicker } from "@/components/month-picker";
-import { Button, Card, CardHeader, Input, PageTitle } from "@/components/ui";
+import { TargetsGrid } from "@/components/targets-grid";
+import { Card, CardHeader, PageTitle } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
 import { num, peso, pct } from "@/lib/format";
 import { getMetrics, grandTotal } from "@/lib/metrics";
@@ -40,7 +41,13 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               message="Only reps with no targets yet this month get last month's numbers. Targets already set are not changed."
               confirmLabel="Yes, copy" success={`Last month's targets copied into ${periodLabel(year, month)} where they were empty.`}>
               <input type="hidden" name="year" value={year} /><input type="hidden" name="month" value={month} />
-              <Button variant="outline">Copy last month (where empty)</Button>
+              <button type="submit" title="Fills only the reps with no targets this month. You confirm before anything is copied."
+                className="inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-[#1EA0DA] hover:text-[#1EA0DA]">
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" strokeLinecap="round" />
+                </svg>
+                Copy last month (where empty)
+              </button>
             </ConfirmForm>
           )}
         />
@@ -50,39 +57,14 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
           confirmLabel="Yes, save targets" success={`Targets for ${periodLabel(year, month)} saved.`}>
           <input type="hidden" name="year" value={year} />
           <input type="hidden" name="month" value={month} />
-          <div className="overflow-x-auto">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Rep</th><th className="num">Values (₱)</th><th className="num">TLB</th><th className="num">Billing Eff.</th><th className="num">Calls</th>
-                  {NEW_BRANDS.map((b) => <th key={b} className="num">{b} (₱)</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {reps.map((r) => {
-                  const t = metrics.get(r.id)!.target;
-                  const cell = (name: string, v: number, w = "min-w-28", label = name) => (
-                    <td key={name} className="num"><Input
-                        name={`${name}_${r.id}`} data-label={`${r.shortName} · ${label}`} defaultValue={v || ""} inputMode="decimal" placeholder="0"
-                        readOnly={!canEdit} tabIndex={canEdit ? undefined : -1}
-                        className={`${w} text-right ${canEdit ? "" : "cursor-default border-transparent bg-slate-50 text-slate-700 focus:border-transparent"}`}
-                      /></td>
-                  );
-                  return (
-                    <tr key={r.id}>
-                      <td className="font-medium"><input type="hidden" name="userId" value={r.id} />{r.shortName}</td>
-                      {cell("values", t.values, "min-w-36", "Values (₱)")}
-                      {cell("tlb", t.tlb, "min-w-20", "TLB")}
-                      {cell("billing", t.billing, "min-w-20", "Billing Eff.")}
-                      {cell("calls", t.calls, "min-w-24", "Calls")}
-                      {NEW_BRANDS.map((b) => cell(`nb_${b}`, t.newBrands[b] ?? 0, "min-w-28", `${b} (₱)`))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {canEdit && <div className="border-t border-slate-100 p-4 text-right"><Button>Save targets</Button></div>}
+          <TargetsGrid canEdit={canEdit} brands={NEW_BRANDS}
+            rows={reps.map((r) => {
+              const t = metrics.get(r.id)!.target;
+              return {
+                id: r.id, shortName: r.shortName,
+                values: { values: t.values, tlb: t.tlb, billing: t.billing, calls: t.calls, ...Object.fromEntries(NEW_BRANDS.map((b) => [`nb_${b}`, t.newBrands[b] ?? 0])) },
+              };
+            })} />
         </ConfirmForm>
       </Card>
 
