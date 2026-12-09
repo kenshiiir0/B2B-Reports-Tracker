@@ -14,3 +14,6 @@ next-env.d.ts
 
 # one-off analysis scripts (contain real names and figures)
 scripts/_*.ts
+
+# nightly history-load output
+*.local.log

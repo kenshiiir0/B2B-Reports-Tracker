@@ -3,7 +3,7 @@ import { db, s } from "@/db";
 import {
   BRAND_ALIASES, CHANNEL_ALIASES, COMPANY_FETCH_LIMIT_WEB, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
 } from "./config";
-import { weekBucketForDate } from "./period";
+import { syncWindow, weekBucketForDate } from "./period";
 import { getInvoice, listInvoices, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
 
 /** Progress for the on-screen bar: overall percent (0–100) and what is happening. */
@@ -301,7 +301,30 @@ async function syncCompanyInvoices(
   const gone = stored.filter((r) => !live.has(r.id) && (!opts.incremental || listed.has(r.id))).map((r) => r.id);
   if (gone.length) await d.delete(s.companyInvoices).where(inArray(s.companyInvoices.invoiceId, gone));
 
+  // Per month: are all departments in? A full listing decides it; a "changed since" list can only spoil it.
+  const todoIds = new Set(todo.map(({ i }) => i.invoice_id));
+  const left = new Map<string, number>();
+  for (const { i } of stale) if (!todoIds.has(i.invoice_id)) left.set(i.date.slice(0, 7), (left.get(i.date.slice(0, 7)) ?? 0) + 1);
+  const months = opts.incremental ? [...left.keys()] : monthsIn(opts.start, opts.end);
+  if (months.length) {
+    await d.insert(s.companyMonths)
+      .values(months.map((month) => ({ month, complete: !left.get(month), pending: left.get(month) ?? 0, checkedAt: new Date() })))
+      .onConflictDoUpdate({
+        target: s.companyMonths.month,
+        set: { complete: sql`excluded.complete`, pending: sql`excluded.pending`, checkedAt: sql`excluded.checked_at` },
+      });
+  }
+
   return { updated: rows.length, pending: stale.length - todo.length };
+}
+
+/** "YYYY-MM" of every month from start to end (dates YYYY-MM-DD). */
+function monthsIn(start: string, end: string) {
+  const out: string[] = [];
+  for (let [y, m] = start.split("-").map(Number); y * 12 + m <= Number(end.slice(0, 4)) * 12 + Number(end.slice(5, 7)); m === 12 ? (y++, m = 1) : m++) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+  }
+  return out;
 }
 
 /** After a new alias is added, attach previously unmapped invoices to the rep. */
@@ -315,7 +338,8 @@ export async function reassignByAlias(zohoName: string, userId: number) {
 /**
  * Where an incremental sync can start: the last successful sync minus a 10-minute margin, if a full
  * listing ran in the past 24 h. Otherwise null, so this run lists everything once (catches invoices
- * deleted in Zoho, which a "changed since" list can't show).
+ * deleted in Zoho, which a "changed since" list can't show). Also null while the company ranking for
+ * last/this month is incomplete (see company_months).
  */
 export async function incrementalSince(): Promise<Date | null> {
   const d = db();
@@ -326,6 +350,11 @@ export async function incrementalSince(): Promise<Date | null> {
     .where(and(eq(s.syncLogs.status, "success"), eq(s.syncLogs.incremental, false), ne(s.syncLogs.mode, "backfill")))
     .orderBy(sql`${s.syncLogs.syncedAt} desc`).limit(1);
   if (!last || !lastFull || Date.now() - lastFull.at.getTime() > 24 * 3600_000) return null;
+  // A "changed since" list can't tell when a month becomes complete: list in full while one isn't.
+  const { start, end } = syncWindow();
+  const open = await d.select({ m: s.companyMonths.month }).from(s.companyMonths)
+    .where(and(eq(s.companyMonths.complete, false), gte(s.companyMonths.month, start.slice(0, 7)), lte(s.companyMonths.month, end.slice(0, 7))));
+  if (open.length) return null;
   return new Date(last.at.getTime() - 10 * 60_000);
 }
 

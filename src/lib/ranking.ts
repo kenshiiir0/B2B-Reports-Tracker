@@ -1,4 +1,4 @@
-import { and, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { db, s } from "@/db";
 import { cached } from "./cache";
 import { KEEP_CHANNEL } from "./config";
@@ -20,6 +20,10 @@ export type CompanyRanking = {
   /** Per day with company sales, newest first. */
   days: { date: string; b2b: number; rank: number | null; of: number }[];
   asOf: string; // last day counted
+  /** False until every department's invoices for the month are loaded (company_months); then hide the ranking. */
+  complete: boolean;
+  /** Other-department invoices still to load, when incomplete. */
+  pending: number;
 };
 
 /** 1-based place of `channel` when `totals` are sorted high → low; null when it sold nothing. */
@@ -33,6 +37,9 @@ export async function computeCompanyRanking(year: number, month: number): Promis
   const { start, end } = monthRange(year, month);
   const now = nowInManila();
   const asOf = year === now.year && month === now.month ? todayIso() : end;
+
+  const [status] = await db().select().from(s.companyMonths)
+    .where(eq(s.companyMonths.month, `${year}-${String(month).padStart(2, "0")}`));
 
   const rows = await db()
     .select({
@@ -78,7 +85,9 @@ export async function computeCompanyRanking(year: number, month: number): Promis
     companyTotal: [...mtd.values()].reduce((a, b) => a + b, 0),
     days: days.reverse(),
     asOf,
+    complete: status?.complete ?? false,
+    pending: status?.pending ?? 0,
   };
 }
 
-export const getCompanyRanking = cached("company-ranking-v3", computeCompanyRanking);
+export const getCompanyRanking = cached("company-ranking-v4", computeCompanyRanking);

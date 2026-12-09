@@ -165,3 +165,15 @@ export const appSettings = pgTable("app_settings", {
 export type User = typeof users.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
 export type WeekBucket = (typeof weekEnum.enumValues)[number];
+
+/**
+ * Whether the company ranking has every department's invoices for a month ("2026-11"). Set by a sync
+ * that listed the whole month; the ranking for an incomplete month is hidden instead of shown wrong.
+ */
+export const companyMonths = pgTable("company_months", {
+  month: text("month").primaryKey(),
+  complete: boolean("complete").notNull(),
+  /** Other-department invoices still to open. */
+  pending: integer("pending").notNull().default(0),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+});

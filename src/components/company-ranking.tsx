@@ -89,7 +89,12 @@ export function CompanyRanking({ r }: { r: Ranking }) {
         title="Company ranking"
         description="All departments in Zoho Books: sales net of VAT (Sum of Item Total), voids excluded. Channel = the Zoho sales person's prefix; HOS and TeleSales count as HOSP."
       />
-      {!r.order.length ? (
+      {!r.complete ? (
+        <p className="px-5 py-6 text-sm text-slate-500">
+          The other departments' invoices for this month are still loading from Zoho Books
+          {r.pending ? ` (${r.pending.toLocaleString("en-PH")} to go)` : ""}, so the ranking is hidden until it is complete.
+        </p>
+      ) : !r.order.length ? (
         <p className="px-5 py-6 text-sm text-slate-500">No company sales synced for this month yet.</p>
       ) : (
         <div className="space-y-6 px-5 py-5">
