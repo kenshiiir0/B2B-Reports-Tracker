@@ -3,7 +3,7 @@ import { CountTst } from "@/components/tst";
 import { workingDaysLeft } from "@/lib/period";
 
 export default async function TeamCalls({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  const { year, month, rows, total } = await loadTeam(searchParams);
+  const { year, month, rows, total } = await loadTeam(searchParams, "team.calls");
   return (
     <div className="space-y-6">
       <TeamTitle title="Effective Calls" year={year} month={month} />

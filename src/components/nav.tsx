@@ -1,51 +1,56 @@
 import Link from "next/link";
-import { auth, signOut } from "@/auth";
+import { signOut } from "@/auth";
 import { Icon, Sidebar, type NavLink, type NavSection } from "@/components/sidebar-links";
-import type { Role } from "@/db/schema";
-import { isTargetEditor } from "@/lib/target-editors";
+import { ROLE_LABEL, type PageKey } from "@/lib/access";
+import { getCurrentUser } from "@/lib/rbac";
 
-// Each role only gets links to pages it is allowed to open (route access itself is enforced in auth.ts).
+// Each person only gets links to pages they are allowed to open (lib/access.ts; checked again on every page).
 // Tracker names follow the B2B SALES TRACKER sheet's blocks: REVENUE, TLB, BILLING EFFICIENCY, EFFECTIVE CALLS.
-const TEAM_TRACKERS: NavLink[] = [
-  { href: "/team/values", label: "Revenue", icon: "revenue" },
-  { href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
-  { href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
-  { href: "/team/calls", label: "Effective Calls", icon: "calls" },
+type Item = NavLink & { key: PageKey | PageKey[] };
+const TEAM_TRACKERS: Item[] = [
+  { key: "team.values", href: "/team/values", label: "Revenue", icon: "revenue" },
+  { key: "team.tlb", href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
+  { key: "team.billing", href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
+  { key: "team.calls", href: "/team/calls", label: "Effective Calls", icon: "calls" },
 ];
-const TARGETS: NavLink = { href: "/targets", label: "Targets", icon: "target" };
+const MY_TRACKERS: Item[] = [
+  { key: "me.values", href: "/me/values", label: "Revenue", icon: "revenue" },
+  { key: "me.tlb", href: "/me/tlb", label: "TLB & New Brands", icon: "tlb" },
+  { key: "me.billing", href: "/me/billing", label: "Billing Efficiency", icon: "billing" },
+  { key: "me.calls", href: "/calls", label: "Effective Calls", icon: "calls" },
+];
 
-function sectionsFor(role: Role, targetEditor: boolean): NavSection[] {
-  if (role === "admin") {
-    return [
-      { links: [{ href: "/admin", label: "Overview", icon: "home" }] },
-      { title: "Team trackers", links: TEAM_TRACKERS },
-      { title: "Records", links: [
-        { href: "/admin/invoices", label: "Invoices", icon: "invoice" },
-        { href: "/admin/calls", label: "Call Feed", icon: "feed" },
-      ] },
-      { title: "Setup", links: [TARGETS, { href: "/admin/settings", label: "Settings", icon: "settings" }] },
-    ];
-  }
-  return [
-    { links: [{ href: "/me", label: "Overview", icon: "home" }] },
-    { title: "My trackers", links: [
-      { href: "/me/values", label: "Revenue", icon: "revenue" },
-      { href: "/me/tlb", label: "TLB & New Brands", icon: "tlb" },
-      { href: "/me/billing", label: "Billing Efficiency", icon: "billing" },
-      { href: "/calls", label: "Effective Calls", icon: "calls" },
+function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
+  const pick = (items: Item[]): NavLink[] =>
+    items.filter((i) => [i.key].flat().some((k) => access.has(k))).map(({ href, label, icon }) => ({ href, label, icon }));
+  const bothOverviews = access.has("admin.overview") && access.has("me.overview");
+  const sections: NavSection[] = [
+    { links: pick([
+      { key: "admin.overview", href: "/admin", label: "Overview", icon: "home" },
+      { key: "me.overview", href: "/me", label: bothOverviews ? "My overview" : "Overview", icon: "home" },
+    ]) },
+    { title: "Team trackers", links: pick(TEAM_TRACKERS) },
+    { title: "My trackers", links: pick(MY_TRACKERS) },
+    { title: "Records", links: pick([
+      { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
+      { key: "admin.calls", href: "/admin/calls", label: "Call Feed", icon: "feed" },
+      { key: "me.invoices", href: "/me/invoices", label: "Invoices (Zoho)", icon: "invoice" },
+    ]) },
+    { title: "Setup", links: [
+      ...pick([
+        { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
+        { key: "admin.settings", href: "/admin/settings", label: "Settings", icon: "settings" },
+      ]),
+      ...(superadmin ? [{ href: "/admin/accounts", label: "Manage Accounts", icon: "users" } as NavLink] : []),
     ] },
-    { title: "Records", links: [{ href: "/me/invoices", label: "Invoices (Zoho)", icon: "invoice" }] },
-    // the target editor gets Targets even as a rep (admins already have it)
-    ...(targetEditor ? [{ title: "Setup", links: [TARGETS] }] : []),
   ];
+  return sections.filter((sec) => sec.links.length > 0);
 }
 
-const ROLE_LABEL: Record<Role, string> = { admin: "Admin", hr: "HR (unused)", rep: "Sales rep" };
-
 export async function Nav() {
-  const session = await auth();
-  if (!session?.user) return null;
-  const { role, shortName, userId } = session.user;
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const { role, shortName, access } = user;
   const initials = shortName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   const footer = (
@@ -68,8 +73,8 @@ export async function Nav() {
 
   return (
     <Sidebar
-      sections={sectionsFor(role, isTargetEditor(userId))}
-      action={role === "rep" ? { href: "/calls/new", label: "Log a call" } : undefined}
+      sections={sectionsFor(access, role === "superadmin")}
+      action={access.has("me.calls") ? { href: "/calls/new", label: "Log a call" } : undefined}
       footer={footer}
     />
   );

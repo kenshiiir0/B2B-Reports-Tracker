@@ -1,10 +1,12 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable, pgEnum, serial, text, integer, boolean, numeric, timestamp, date, jsonb,
   uniqueIndex, index,
 } from "drizzle-orm/pg-core";
 
 // "hr" is no longer used (HR role removed 2026-12-07); it stays in the database type so no migration is needed.
-export const roleEnum = pgEnum("role", ["rep", "hr", "admin"]);
+// "superadmin" (added 2026-12-09) can open every page and is the only role that manages accounts.
+export const roleEnum = pgEnum("role", ["rep", "hr", "admin", "superadmin"]);
 export const weekEnum = pgEnum("week_bucket", ["W1", "W2", "W3", "W4"]);
 
 // ---------- users ----------
@@ -22,6 +24,9 @@ export const users = pgTable("users", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   // set by scripts/reset-passwords.ts; the user must pick their own password before using the app
   mustChangePassword: boolean("must_change_password").notNull().default(false),
+  // per-account page access on top of the role's defaults (keys from src/lib/access.ts); set on Manage Accounts
+  accessGrants: text("access_grants").array().notNull().default(sql`'{}'::text[]`),
+  accessDenies: text("access_denies").array().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

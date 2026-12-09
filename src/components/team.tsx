@@ -3,7 +3,8 @@ import Link from "next/link";
 import { getMonthlyMetrics, grandTotal, type RepMetrics, type Weekly } from "@/lib/metrics";
 import { num, percent, peso } from "@/lib/format";
 import { monthPace, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import type { PageKey } from "@/lib/access";
+import { requirePage } from "@/lib/rbac";
 import { MonthPicker } from "./month-picker";
 import type { IconName } from "./sidebar-links";
 import { paceStatus, RankBars, StatGrid, StatTile } from "./stat";
@@ -11,16 +12,16 @@ import { PageTitle } from "./ui";
 
 export type TeamRow = { id: number; name: string; href?: string; m: RepMetrics };
 
-/** Shared loader for the team tracker pages (admin only). Admins get links to each rep's drill-down. */
-export async function loadTeam(searchParams: Promise<{ ym?: string }>) {
-  const user = await requireRole("admin");
+/** Shared loader for the team tracker pages; `page` is the access point of the calling page. */
+export async function loadTeam(searchParams: Promise<{ ym?: string }>, page: PageKey) {
+  await requirePage(page);
   const { year, month } = parsePeriod((await searchParams).ym);
   const { reps, metrics } = await getMonthlyMetrics(year, month);
   const ym = ymString(year, month);
   const rows: TeamRow[] = reps.map((r) => ({
     id: r.id,
     name: r.shortName,
-    href: user.role === "admin" ? `/admin/reps/${r.id}?ym=${ym}` : undefined,
+    href: `/admin/reps/${r.id}?ym=${ym}`, // the drill-down is open to anyone with a team page
     m: metrics.get(r.id)!,
   }));
   return { year, month, rows, total: grandTotal(rows.map((r) => r.m)) };

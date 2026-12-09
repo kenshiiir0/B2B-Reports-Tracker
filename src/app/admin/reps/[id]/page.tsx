@@ -2,12 +2,12 @@ import { notFound } from "next/navigation";
 import { parsePage } from "@/components/pager";
 import { RepFullView } from "@/components/rep-dashboard";
 import { parsePeriod } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requirePage } from "@/lib/rbac";
 
 export default async function AdminRepView({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ ym?: string; p?: string }>;
 }) {
-  await requireRole("admin");
+  await requirePage("admin.overview", "team.values", "team.tlb", "team.billing", "team.calls");
   const { id: raw } = await params;
   const id = Number(raw);
   if (!Number.isInteger(id)) notFound();

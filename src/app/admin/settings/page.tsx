@@ -1,12 +1,14 @@
+import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { addAlias, deleteAlias, setUserActive } from "@/app/actions";
 import { Badge, Button, Card, CardHeader, Input, PageTitle, Select } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
-import { requireRole } from "@/lib/rbac";
+import { ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { requirePage } from "@/lib/rbac";
 
 export default async function SettingsPage() {
-  const me = await requireRole("admin");
+  const me = await requirePage("admin.settings");
   const d = db();
   const [users, aliases, syncs] = await d.batch([
     d.select().from(s.users).orderBy(asc(s.users.id)),
@@ -57,7 +59,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Users" description="Seeded accounts. Deactivated users can't sign in." />
+        <CardHeader title="Users" description="Deactivated users can't sign in." action={me.role === "superadmin" ? <Link href="/admin/accounts" className="text-sm font-medium text-teal-700 hover:underline">Manage Accounts →</Link> : undefined} />
         <table className="data">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th /></tr></thead>
           <tbody>
@@ -65,10 +67,10 @@ export default async function SettingsPage() {
               <tr key={u.id}>
                 <td>{u.shortName} <span className="text-slate-400">({u.fullName})</span></td>
                 <td>{u.email}</td>
-                <td><Badge tone={u.role === "admin" ? "teal" : "slate"}>{u.role}</Badge></td>
+                <td><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></td>
                 <td>{u.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">inactive</Badge>}</td>
                 <td className="text-right">
-                  {u.id !== me.id && (
+                  {u.id !== me.id && (u.role !== "superadmin" || me.role === "superadmin") && (
                     <form action={setUserActive}>
                       <input type="hidden" name="id" value={u.id} /><input type="hidden" name="active" value={String(!u.isActive)} />
                       <Button variant="ghost">{u.isActive ? "Deactivate" : "Activate"}</Button>

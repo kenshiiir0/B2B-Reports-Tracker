@@ -1,10 +1,10 @@
 import { loadRep, RepTitle, RepTrackerSummary } from "@/components/rep-dashboard";
 import { ValuesTable } from "@/components/tracker";
 import { parsePeriod } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requirePage } from "@/lib/rbac";
 
 export default async function MyValues({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  const user = await requireRole("rep");
+  const user = await requirePage("me.values");
   const { year, month } = parsePeriod((await searchParams).ym);
   const { m } = await loadRep(user.id, year, month);
   return (

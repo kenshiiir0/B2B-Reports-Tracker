@@ -19,7 +19,7 @@ import { join } from "node:path";
 // shortName = the name the team uses; fullName = HR file name; zoho = exact Zoho Books "Sales Person" value;
 // was = the account's previous email, so re-seeding renames the account instead of creating a duplicate.
 type Person = {
-  shortName: string; fullName: string; role: "rep" | "hr" | "admin"; zoho: string | null; email: string; was?: string;
+  shortName: string; fullName: string; role: "rep" | "admin" | "superadmin"; zoho: string | null; email: string; was?: string;
 };
 const peopleFile = existsSync(join(__dirname, "people.local.json")) ? "people.local.json" : "people.example.json";
 const PEOPLE: Person[] = JSON.parse(readFileSync(join(__dirname, peopleFile), "utf8")).people;

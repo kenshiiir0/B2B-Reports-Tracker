@@ -35,17 +35,23 @@ There is no demo data: invoices come from Zoho, and targets, CMT and calls from 
 | Zoho API client / sync engine | `src/lib/zoho.ts`, `src/lib/sync.ts` |
 | Sync endpoint (admin only) | `src/app/api/zoho/sync/route.ts` |
 | DB schema | `src/db/schema.ts` |
-| Route-level role checks | `src/auth.ts` (`authorized`) + `src/proxy.ts` |
-| Data-level role checks | `requireRole()` in every page and server action (`src/lib/rbac.ts`) |
+| Sign-in gate (signed in, temp password changed) | `src/auth.ts` (`authorized`) + `src/proxy.ts` |
+| Access points (pages per role, per-account grants/denies) | `src/lib/access.ts` |
+| Page/action access checks (read from the DB, cached) | `requirePage()` / `requireSuperadmin()` in every page and server action (`src/lib/rbac.ts`) |
 | Server actions (log call, CMT, targets, aliases) | `src/app/actions.ts` |
 
 ## Pages
 
-| Role | Pages |
+Each role has default pages (`ROLE_DEFAULTS` in `src/lib/access.ts`). The super admin can switch single pages on or off per account on **Manage Accounts**; changes apply on the next click.
+
+| Role | Default pages |
 |---|---|
-| Rep | `/me` dashboard (own numbers only, CMT input), `/calls/new` log call, `/calls` my calls |
-| HR | `/targets`: monthly target editor plus read-only quarterly progress |
-| Admin | `/admin` master dashboard (TST, weekly values, New Brands, Sync button), `/admin/reps/[id]`, `/admin/invoices`, `/admin/calls`, `/admin/settings` (aliases, users, call rule, sync history), `/targets` |
+| Rep | `/me` overview and trackers (own numbers only, CMT input), `/calls` + `/calls/new`, `/me/invoices` |
+| Admin | `/admin` overview (TST, Sync, Export), `/team/*`, `/admin/reps/[id]`, `/admin/invoices`, `/admin/calls`, `/admin/settings` (aliases, activate/deactivate users, sync history), `/targets` read-only |
+| Super admin | Everything, plus `/admin/accounts` (create accounts, roles, page access, temporary passwords, unlock, switch off) |
+
+Targets can be changed only by accounts given the **Targets: change** access point.
+First super admin: `npx tsx scripts/create-superadmin.ts --email <email> --name "<Full Name>"` (temporary password goes to the git-ignored `scripts/passwords.local.json`).
 
 ## Zoho sync
 

@@ -6,7 +6,7 @@ import { StatGrid, StatTile } from "@/components/stat";
 import { dateTime, num, peso } from "@/lib/format";
 import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
 import { monthPace, monthRange, nowInManila, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requirePage } from "@/lib/rbac";
 import { lastSuccessfulSync } from "@/lib/sync";
 import { cached } from "@/lib/cache";
 import { zohoConfigured } from "@/lib/zoho";
@@ -15,7 +15,7 @@ const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT
 const cachedLastSync = cached("last-sync-v1", lastSuccessfulSync);
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  await requireRole("admin");
+  const user = await requirePage("admin.overview");
   const { year, month } = parsePeriod((await searchParams).ym);
   // one batched request for every tracker + one for the sync status, both at once
   const [{ reps, metrics }, last] = await Promise.all([getMonthlyMetrics(year, month), cachedLastSync()]);
@@ -33,7 +33,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       <PageTitle title="Overview" eyebrow="Admin" period={{ year, month }} subtitle="The whole B2B team this month: each tile opens that tracker." action={
         <div className="flex items-center gap-2">
           {/* plain link: the route returns the file as a download */}
-          <a
+          {user.access.has("export.tst") && <a
             href={`/api/export/tst?ym=${ymString(year, month)}`}
             className="inline-flex items-center gap-2 rounded-md bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground hover:bg-teal-800"
           >
@@ -41,19 +41,19 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             Export to Excel
-          </a>
+          </a>}
           <MonthPicker value={ymString(year, month)} />
         </div>
       } />
 
       <StatGrid>
-        <StatTile label="Revenue" icon="revenue" actual={total.values.total} target={total.target.values} fmt={peso} pace={pace} href={`/team/values?ym=${ym}`} />
-        <StatTile label="TLB" icon="tlb" actual={total.tlb.total} target={total.target.tlb} fmt={num} pace={pace} href={`/team/tlb?ym=${ym}`} />
-        <StatTile label="Billing Efficiency" icon="billing" actual={total.billing.total} target={total.target.billing} fmt={num} pace={pace} href={`/team/billing?ym=${ym}`} />
-        <StatTile label="Effective Calls" icon="calls" actual={total.calls.total} target={total.target.calls} fmt={num} pace={pace} href={`/team/calls?ym=${ym}`} />
+        <StatTile label="Revenue" icon="revenue" actual={total.values.total} target={total.target.values} fmt={peso} pace={pace} href={user.access.has("team.values") ? `/team/values?ym=${ym}` : undefined} />
+        <StatTile label="TLB" icon="tlb" actual={total.tlb.total} target={total.target.tlb} fmt={num} pace={pace} href={user.access.has("team.tlb") ? `/team/tlb?ym=${ym}` : undefined} />
+        <StatTile label="Billing Efficiency" icon="billing" actual={total.billing.total} target={total.target.billing} fmt={num} pace={pace} href={user.access.has("team.billing") ? `/team/billing?ym=${ym}` : undefined} />
+        <StatTile label="Effective Calls" icon="calls" actual={total.calls.total} target={total.target.calls} fmt={num} pace={pace} href={user.access.has("team.calls") ? `/team/calls?ym=${ym}` : undefined} />
       </StatGrid>
 
-      <Card>
+      {user.access.has("zoho.sync") && <Card>
         <CardHeader title="Zoho Books sync" description={zohoConfigured() ? "B2B invoices only · Void/Draft excluded · packaging and ₱0 lines included" : "Zoho credentials not set in .env.local — sync is disabled"} />
         <div className="px-5 py-4">
           <SyncButton
@@ -64,7 +64,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             autoEnabled={zohoConfigured()}
           />
         </div>
-      </Card>
+      </Card>}
 
       <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
         <div>

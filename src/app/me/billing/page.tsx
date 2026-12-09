@@ -4,10 +4,10 @@ import { Card, CardHeader } from "@/components/ui";
 import { billedCustomers } from "@/lib/billing";
 import { peso } from "@/lib/format";
 import { parsePeriod } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requirePage } from "@/lib/rbac";
 
 export default async function MyBilling({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  const user = await requireRole("rep");
+  const user = await requirePage("me.billing");
   const sp = await searchParams;
   const { year, month } = parsePeriod(sp.ym);
   const [{ m }, customers] = await Promise.all([loadRep(user.id, year, month), billedCustomers(year, month, user.id)]);

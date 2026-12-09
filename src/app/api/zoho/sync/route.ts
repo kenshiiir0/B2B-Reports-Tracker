@@ -1,8 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/auth";
 import { DATA_TAG } from "@/lib/cache";
+import { getCurrentUser } from "@/lib/rbac";
 import { autoSyncDue } from "@/lib/auto-sync";
 import { monthRange, nowInManila } from "@/lib/period";
 import { lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
@@ -18,8 +18,8 @@ const body = z.object({
 });
 
 export async function POST(req: Request) {
-  const session = await auth();
-  if (session?.user?.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const user = await getCurrentUser();
+  if (!user?.access.has("zoho.sync")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!zohoConfigured()) {
     return NextResponse.json({ error: "Zoho Books credentials are not configured (.env.local)." }, { status: 400 });
   }
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await syncZohoInvoices({
-      start, end, triggeredBy: session.user.userId, mode: parsed.data.auto ? "auto" : "manual",
+      start, end, triggeredBy: user.id, mode: parsed.data.auto ? "auto" : "manual",
     });
     revalidateTag(DATA_TAG, { expire: 0 }); // new invoices: the next page load reads fresh numbers
     return NextResponse.json({ ok: true, ...result });

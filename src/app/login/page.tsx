@@ -40,7 +40,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {error === "locked" && (
             <p className="text-sm text-red-600">Too many wrong passwords. This account is locked for 15 minutes; try again later.</p>
           )}
-          {error && error !== "locked" && <p className="text-sm text-red-600">Wrong email or password.</p>}
+          {error === "inactive" && <p className="text-sm text-red-600">This account has been switched off. Ask the super admin.</p>}
+          {error && error !== "locked" && error !== "inactive" && <p className="text-sm text-red-600">Wrong email or password.</p>}
           <Button className="w-full">Sign in</Button>
         </form>
       </Card>

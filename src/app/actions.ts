@@ -3,13 +3,13 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { DATA_TAG } from "@/lib/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, s } from "@/db";
 import { callOutcomes } from "@/db/schema";
 import { NEW_BRANDS } from "@/lib/config";
 import { nowInManila, quarterOf, weekBucketForDay, WEEKS } from "@/lib/period";
-import { requireRole, requireTargetEditor } from "@/lib/rbac";
+import { ACCOUNTS_TAG, requirePage, requireTargetEditor } from "@/lib/rbac";
 import { reassignByAlias } from "@/lib/sync";
 
 const money = (v: FormDataEntryValue | null) => {
@@ -26,7 +26,7 @@ const callSchema = z.object({
 });
 
 export async function logCall(formData: FormData) {
-  const user = await requireRole("rep");
+  const user = await requirePage("me.calls");
   const data = callSchema.parse({
     customerId: formData.get("customerId") || undefined,
     hospitalName: formData.get("hospitalName") || undefined,
@@ -61,7 +61,7 @@ export async function logCall(formData: FormData) {
 
 // ---------- Rep: weekly commitments ----------
 export async function saveCommitments(formData: FormData) {
-  const user = await requireRole("rep");
+  const user = await requirePage("me.values");
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   if (!year || month < 1 || month > 12) throw new Error("Bad period");
@@ -78,7 +78,7 @@ export async function saveCommitments(formData: FormData) {
   revalidatePath("/me");
 }
 
-// ---------- Targets (only the target editor, see lib/target-editors.ts) ----------
+// ---------- Targets (only accounts with the "targets.edit" access point) ----------
 export async function saveTargets(formData: FormData) {
   const editor = await requireTargetEditor();
   const year = Number(formData.get("year"));
@@ -127,7 +127,7 @@ export async function copyTargetsFromPreviousMonth(formData: FormData) {
 
 // ---------- Admin: aliases, users, settings ----------
 export async function addAlias(formData: FormData) {
-  await requireRole("admin");
+  await requirePage("admin.settings");
   const zohoName = String(formData.get("zohoName") ?? "").trim();
   const userId = Number(formData.get("userId"));
   if (!zohoName || !userId) return;
@@ -139,18 +139,21 @@ export async function addAlias(formData: FormData) {
 }
 
 export async function deleteAlias(formData: FormData) {
-  await requireRole("admin");
+  await requirePage("admin.settings");
   await db().delete(s.userAliases).where(eq(s.userAliases.id, Number(formData.get("id"))));
   updateTag(DATA_TAG);
   revalidatePath("/admin/settings");
 }
 
 export async function setUserActive(formData: FormData) {
-  const me = await requireRole("admin");
+  const me = await requirePage("admin.settings");
   const id = Number(formData.get("id"));
   if (id === me.id) return; // don't lock yourself out
-  await db().update(s.users).set({ isActive: formData.get("active") === "true" }).where(eq(s.users.id, id));
+  // only a super admin can switch a super admin account on or off
+  const where = me.role === "superadmin" ? eq(s.users.id, id) : and(eq(s.users.id, id), ne(s.users.role, "superadmin"));
+  await db().update(s.users).set({ isActive: formData.get("active") === "true" }).where(where);
   updateTag(DATA_TAG);
+  updateTag(ACCOUNTS_TAG);
   revalidatePath("/admin/settings");
 }
 

@@ -7,10 +7,10 @@ import { CardSkeleton } from "@/components/skeleton";
 import { ActivityTable } from "@/components/tracker";
 import { Button } from "@/components/ui";
 import { parsePeriod } from "@/lib/period";
-import { requireRole } from "@/lib/rbac";
+import { requirePage } from "@/lib/rbac";
 
 export default async function EffectiveCalls({ searchParams }: { searchParams: Promise<{ ym?: string; logged?: string; p?: string }> }) {
-  const user = await requireRole("rep");
+  const user = await requirePage("me.calls");
   const sp = await searchParams;
   const { year, month } = parsePeriod(sp.ym);
   const { m } = await loadRep(user.id, year, month);

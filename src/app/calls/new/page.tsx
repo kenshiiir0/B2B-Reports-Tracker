@@ -4,10 +4,10 @@ import { logCall } from "@/app/actions";
 import { CallForm } from "@/components/call-form";
 import { Card, PageTitle } from "@/components/ui";
 import { db, s } from "@/db";
-import { requireRole } from "@/lib/rbac";
+import { requirePage } from "@/lib/rbac";
 
 export default async function NewCallPage() {
-  await requireRole("rep");
+  await requirePage("me.calls");
   const customers = await db()
     .select({ customerId: s.customers.customerId, customerName: s.customers.customerName, city: s.customers.city })
     .from(s.customers)

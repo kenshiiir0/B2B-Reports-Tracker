@@ -5,7 +5,6 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, s } from "@/db";
 import type { Role } from "@/db/schema";
-import { isTargetEditor } from "@/lib/target-editors";
 
 declare module "next-auth" {
   interface Session {
@@ -91,26 +90,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.user.mustChangePassword = !!token.mustChangePassword;
       return session;
     },
-    /** Route-level RBAC, evaluated in proxy.ts. Data-level checks live in lib/rbac.ts. */
+    /**
+     * Sign-in gate, evaluated in proxy.ts. Which pages each account may open is checked on the page itself
+     * (lib/rbac.ts requirePage), from the database, so access changes apply without signing in again.
+     */
     authorized({ auth, request }) {
       const path = request.nextUrl.pathname;
       if (path.startsWith("/login") || path.startsWith("/api/cron/")) return true; // cron routes check CRON_SECRET
-      const role = auth?.user?.role;
-      if (!role) return false; // -> redirect to /login
+      if (!auth?.user?.role) return false; // -> redirect to /login
       // a temporary password must be replaced before anything else can be opened
-      if (auth?.user?.mustChangePassword && path !== CHANGE_PASSWORD_PATH) {
+      if (auth.user.mustChangePassword && path !== CHANGE_PASSWORD_PATH) {
         if (path.startsWith("/api/")) return Response.json({ error: "Change your password first" }, { status: 403 });
         return Response.redirect(new URL(CHANGE_PASSWORD_PATH, request.nextUrl));
       }
-      let ok = true;
-      if (path.startsWith("/admin") || path.startsWith("/api/zoho") || path.startsWith("/api/export")) ok = role === "admin";
-      else if (path.startsWith("/targets")) ok = role === "admin" || isTargetEditor(auth?.user?.userId);
-      else if (path.startsWith("/team")) ok = role === "admin";
-      else if (path.startsWith("/me") || path.startsWith("/calls")) ok = role === "rep";
-      if (ok) return true;
-      if (path.startsWith("/api/")) return Response.json({ error: "Forbidden" }, { status: 403 });
-      const home = role === "admin" ? "/admin" : "/me";
-      return Response.redirect(new URL(home, request.nextUrl));
+      return true;
     },
   },
 });

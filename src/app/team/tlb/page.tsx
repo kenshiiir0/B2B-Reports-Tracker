@@ -5,7 +5,7 @@ import { NEW_BRANDS } from "@/lib/config";
 import { peso, pct } from "@/lib/format";
 
 export default async function TeamTlb({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  const { year, month, rows, total } = await loadTeam(searchParams);
+  const { year, month, rows, total } = await loadTeam(searchParams, "team.tlb");
   const all = [...rows, { id: 0, name: "Grand Total", m: total, total: true as const }];
   return (
     <div className="space-y-6">

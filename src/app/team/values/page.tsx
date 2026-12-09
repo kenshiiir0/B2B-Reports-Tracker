@@ -2,7 +2,7 @@ import { TeamSummary, TeamTitle, loadTeam } from "@/components/team";
 import { RevenueTst } from "@/components/tst";
 
 export default async function TeamValues({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
-  const { year, month, rows, total } = await loadTeam(searchParams);
+  const { year, month, rows, total } = await loadTeam(searchParams, "team.values");
   return (
     <div className="space-y-6">
       <TeamTitle title="Revenue" year={year} month={month} />
