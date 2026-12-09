@@ -77,7 +77,6 @@ export async function Nav() {
   return (
     <Sidebar
       sections={sectionsFor(access, role === "superadmin")}
-      action={access.has("me.calls") ? { href: "/calls/new", label: "Log a call" } : undefined}
       footer={footer}
     />
   );
