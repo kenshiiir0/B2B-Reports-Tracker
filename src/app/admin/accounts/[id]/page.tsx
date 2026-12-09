@@ -106,7 +106,7 @@ export default async function AccountPage({ params, searchParams }: {
           <div className="flex flex-wrap gap-2">
             {u.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">switched off</Badge>}
             {locked && <Badge tone="red">locked until {dateTime(u.lockedUntil!)}</Badge>}
-            {u.mustChangePassword && <Badge tone="amber">must choose a new password at next sign-in</Badge>}
+            {u.mustChangePassword && <Badge tone="amber">still on a temporary password</Badge>}
           </div>
 
           {!self && <div>

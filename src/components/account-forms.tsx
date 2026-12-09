@@ -10,7 +10,7 @@ function OneTimePassword({ email, password }: { email?: string; password: string
     <div className="rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
       <p className="font-medium">Temporary password{email ? <> for <b>{email}</b></> : null}:</p>
       <p className="my-1 select-all font-mono text-base tracking-wide">{password}</p>
-      <p className="text-xs text-teal-800">Copy it now and give it to the person privately. It is shown only once. They must choose their own password at first sign-in.</p>
+      <p className="text-xs text-teal-800">Copy it now and give it to the person privately. It is shown only once. They can change it any time with the key icon in the sidebar.</p>
     </div>
   );
 }

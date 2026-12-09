@@ -41,7 +41,7 @@ export const ROLE_DEFAULTS: Record<Role, readonly PageKey[]> = {
     "admin.invoices", "admin.calls", "targets.view", "admin.settings", "zoho.sync", "export.tst",
   ],
   hr: [], // unused role
-  superadmin: ALL_KEYS,
+  superadmin: PAGES.filter((p) => !("repOnly" in p && p.repOnly)).map((p) => p.key), // own-numbers pages are for reps only
 };
 
 export const ROLE_TONE = { superadmin: "amber", admin: "teal", rep: "slate", hr: "slate" } as const satisfies Record<Role, string>;
@@ -52,7 +52,7 @@ export const pagesFor = (role: Role): PageDef[] => PAGES.filter((p) => role === 
 
 /** What an account can open: role defaults + grants - denies (super admins: everything). */
 export function effectiveAccess(role: Role, grants: readonly string[] = [], denies: readonly string[] = []): Set<PageKey> {
-  if (role === "superadmin") return new Set(ALL_KEYS);
+  if (role === "superadmin") return new Set(ROLE_DEFAULTS.superadmin);
   const allowed = new Set<string>(pagesFor(role).map((p) => p.key));
   const out = new Set<PageKey>();
   for (const k of [...ROLE_DEFAULTS[role], ...grants]) if (allowed.has(k) && !denies.includes(k)) out.add(k as PageKey);

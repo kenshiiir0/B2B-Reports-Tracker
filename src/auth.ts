@@ -26,9 +26,6 @@ class AccountLocked extends CredentialsSignin {
   code = "locked";
 }
 
-/** Where a signed-in user must stay until they pick their own password. */
-export const CHANGE_PASSWORD_PATH = "/account/password";
-
 const credentialsSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -91,19 +88,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
     /**
-     * Sign-in gate, evaluated in proxy.ts. Which pages each account may open is checked on the page itself
+     * Sign-in gate, evaluated in proxy.ts. Changing a temporary password is optional (key icon in the sidebar). Which pages each account may open is checked on the page itself
      * (lib/rbac.ts requirePage), from the database, so access changes apply without signing in again.
      */
     authorized({ auth, request }) {
       const path = request.nextUrl.pathname;
       if (path.startsWith("/login") || path.startsWith("/api/cron/")) return true; // cron routes check CRON_SECRET
-      if (!auth?.user?.role) return false; // -> redirect to /login
-      // a temporary password must be replaced before anything else can be opened
-      if (auth.user.mustChangePassword && path !== CHANGE_PASSWORD_PATH) {
-        if (path.startsWith("/api/")) return Response.json({ error: "Change your password first" }, { status: 403 });
-        return Response.redirect(new URL(CHANGE_PASSWORD_PATH, request.nextUrl));
-      }
-      return true;
+      return !!auth?.user?.role; // false -> redirect to /login
     },
   },
 });

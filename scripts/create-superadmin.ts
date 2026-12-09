@@ -6,7 +6,7 @@
  *
  * Nothing personal goes into the repo: the email is given on the command line and the temporary password is
  * written to scripts/passwords.local.json (git-ignored). Hand it over privately, then delete that file.
- * The person must choose their own password at first sign-in.
+ * The person can change it with the key icon in the sidebar.
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });
@@ -54,7 +54,7 @@ async function main() {
   const accounts = [...old.filter((o) => o.id !== id), { id, email, role: "superadmin", tempPassword: password, issuedAt: new Date().toISOString() }]
     .sort((a, b) => a.id - b.id);
   writeFileSync(OUT, JSON.stringify({
-    _note: "Temporary passwords. Private: give each person only their own line, then delete this file. Each must choose a new password at first sign-in.",
+    _note: "Temporary passwords. Private: give each person only their own line, then delete this file. Each can change it with the key icon in the sidebar.",
     accounts,
   }, null, 2) + "\n");
   console.log(`Temporary password written to ${OUT} (git-ignored).`);

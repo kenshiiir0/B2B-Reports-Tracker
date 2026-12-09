@@ -19,7 +19,7 @@ export default async function ChangePassword({ searchParams }: { searchParams: P
   const session = await auth();
   if (!session?.user) redirect("/login");
   const { error } = await searchParams;
-  const forced = session.user.mustChangePassword;
+  const temporary = session.user.mustChangePassword; // signed in with a temporary password (changing it is optional)
 
   async function change(formData: FormData) {
     "use server";
@@ -47,11 +47,11 @@ export default async function ChangePassword({ searchParams }: { searchParams: P
 
   return (
     <div className="max-w-md space-y-6">
-      <PageTitle eyebrow="Account" title="Change password" subtitle={forced ? "You signed in with a temporary password. Choose your own to continue." : "You will be signed out and can sign in again with the new password."} />
+      <PageTitle eyebrow="Account" title="Change password" subtitle={temporary ? "You signed in with a temporary password. We recommend choosing your own. You will be signed out and can sign in again with it." : "You will be signed out and can sign in again with the new password."} />
       <Card className="p-6">
         <form action={change} className="space-y-4">
           <div>
-            <Label htmlFor="current">{forced ? "Temporary password" : "Current password"}</Label>
+            <Label htmlFor="current">{temporary ? "Temporary password" : "Current password"}</Label>
             <PasswordInput id="current" name="current" required autoComplete="current-password" />
           </div>
           <div>
