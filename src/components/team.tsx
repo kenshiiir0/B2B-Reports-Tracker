@@ -17,13 +17,8 @@ export async function loadTeam(searchParams: Promise<{ ym?: string }>, page: Pag
   await requirePage(page);
   const { year, month } = parsePeriod((await searchParams).ym);
   const { reps, metrics } = await getMonthlyMetrics(year, month);
-  const ym = ymString(year, month);
-  const rows: TeamRow[] = reps.map((r) => ({
-    id: r.id,
-    name: r.shortName,
-    href: `/admin/reps/${r.id}?ym=${ym}`, // the drill-down is open to anyone with a team page
-    m: metrics.get(r.id)!,
-  }));
+  // names are plain text: each person's view is the employee switcher on the Overview
+  const rows: TeamRow[] = reps.map((r) => ({ id: r.id, name: r.shortName, m: metrics.get(r.id)! }));
   return { year, month, rows, total: grandTotal(rows.map((r) => r.m)) };
 }
 

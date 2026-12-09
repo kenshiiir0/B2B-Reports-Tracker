@@ -4,13 +4,13 @@ import { peso } from "@/lib/format";
 import { dateOnly, ordinal, weekdayName } from "@/lib/rank-format";
 import type { CompanyRanking } from "@/lib/ranking";
 
-const WEEKS = [
+export const DAY_WEEKS = [
   { w: "W1", from: 1, to: 7 }, { w: "W2", from: 8, to: 14 }, { w: "W3", from: 15, to: 21 }, { w: "W4", from: 22, to: 31 },
 ] as const;
 
 const CELL = "px-3 align-middle";
 
-function RankPill({ rank, of }: { rank: number | null; of?: number }) {
+export function RankPill({ rank, of }: { rank: number | null; of?: number }) {
   if (!rank) return <span className="text-slate-400">—</span>;
   const tone = rank === 1 ? "bg-green-100 text-green-800" : rank <= 3 ? "bg-teal-50 text-teal-800" : "bg-amber-50 text-amber-800";
   return (
@@ -27,8 +27,8 @@ function RankPill({ rank, of }: { rank: number | null; of?: number }) {
 export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf: string }) {
   const lastDay = Number(asOf.slice(8));
   const ym = asOf.slice(0, 8); // "YYYY-MM-"
-  const [week, setWeek] = useState(WEEKS.findLast((x) => x.from <= lastDay)!.w);
-  const sel = WEEKS.find((x) => x.w === week)!;
+  const [week, setWeek] = useState(DAY_WEEKS.findLast((x) => x.from <= lastDay)!.w);
+  const sel = DAY_WEEKS.find((x) => x.w === week)!;
   const byDate = new Map(days.map((d) => [d.date, d]));
   const monthEnd = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
   const rows = Array.from({ length: Math.min(sel.to, monthEnd) - sel.from + 1 }, (_, k) => {
@@ -41,7 +41,7 @@ export function DayRanking({ days, asOf }: { days: CompanyRanking["days"]; asOf:
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-700">B2B ranking per day</h3>
         <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="tablist">
-          {WEEKS.map((x) => {
+          {DAY_WEEKS.map((x) => {
             return (
               <button
                 key={x.w}
