@@ -76,13 +76,24 @@ async function zget<T>(path: string, query: Record<string, string> = {}, attempt
   return json;
 }
 
-/** All invoices dated in [start, end], following pagination. */
-export async function listInvoices(start: string, end: string) {
+/** Zoho's last_modified_time format, in Manila time: 2026-12-09T08:30:00+0800 */
+function zohoTime(d: Date) {
+  return new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 19) + "+0800";
+}
+
+/**
+ * All invoices dated in [start, end], following pagination. With `since`, only those changed
+ * (created, edited, voided) after that time: a sync then lists a handful instead of the whole range.
+ */
+export async function listInvoices(start: string, end: string, since?: Date) {
   const all: ZohoInvoiceSummary[] = [];
   for (let page = 1; ; page++) {
     const r = await zget<{ invoices: ZohoInvoiceSummary[]; page_context?: { has_more_page?: boolean } }>(
       "/invoices",
-      { date_start: start, date_end: end, page: String(page), per_page: "200", sort_column: "date" },
+      {
+        date_start: start, date_end: end, page: String(page), per_page: "200", sort_column: "date",
+        ...(since ? { last_modified_time: zohoTime(since) } : {}),
+      },
     );
     all.push(...r.invoices);
     if (!r.page_context?.has_more_page) break;

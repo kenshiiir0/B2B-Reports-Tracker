@@ -95,3 +95,13 @@ export function monthPace(year: number, month: number) {
   }
   return total ? done / total : 0;
 }
+
+/**
+ * What "Sync Zoho" and the scheduled syncs cover: last month + this month (Manila). Last month is
+ * included so late edits and voids still land; older months are closed and only re-synced from the CLI.
+ */
+export function syncWindow() {
+  const { year, month } = nowInManila();
+  const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  return { start: monthRange(prev.year, prev.month).start, end: monthRange(year, month).end };
+}

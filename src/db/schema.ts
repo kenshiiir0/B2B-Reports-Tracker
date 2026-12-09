@@ -148,6 +148,8 @@ export const syncLogs = pgTable("sync_logs", {
   unmappedSalespeople: jsonb("unmapped_salespeople").$type<string[]>().notNull().default([]),
   status: text("status").notNull(), // running | success | error
   errorMessage: text("error_message"),
+  /** Listed only invoices changed since the previous sync (false = full listing of the range). */
+  incremental: boolean("incremental").notNull().default(false),
 });
 
 // ---------- small admin-controlled settings ----------

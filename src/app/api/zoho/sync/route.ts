@@ -4,8 +4,8 @@ import { z } from "zod";
 import { DATA_TAG } from "@/lib/cache";
 import { getCurrentUser } from "@/lib/rbac";
 import { autoSyncDue } from "@/lib/auto-sync";
-import { monthRange, nowInManila } from "@/lib/period";
-import { lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
+import { syncWindow } from "@/lib/period";
+import { incrementalSince, lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
 import { zohoConfigured } from "@/lib/zoho";
 
 // Vercel Hobby caps function duration. Large back-fills should use `npm run sync` locally.
@@ -27,8 +27,7 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Invalid date range" }, { status: 400 });
 
-  const { year, month } = nowInManila();
-  const range = monthRange(year, month);
+  const range = syncWindow(); // last month + this month unless a range is given (CLI-style callers)
   const start = parsed.data.start ?? range.start;
   const end = parsed.data.end ?? range.end;
 
@@ -42,6 +41,8 @@ export async function POST(req: Request) {
   try {
     const result = await syncZohoInvoices({
       start, end, triggeredBy: user.id, mode: parsed.data.auto ? "auto" : "manual",
+      // the default window syncs only what changed; an explicit range lists everything in it
+      since: parsed.data.start || parsed.data.end ? null : await incrementalSince(),
     });
     revalidateTag(DATA_TAG, { expire: 0 }); // new invoices: the next page load reads fresh numbers
     return NextResponse.json({ ok: true, ...result });

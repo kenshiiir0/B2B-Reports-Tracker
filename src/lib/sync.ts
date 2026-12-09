@@ -92,16 +92,19 @@ export async function syncZohoInvoices(opts: {
   triggeredBy: number | null;
   mode: "manual" | "auto" | "cli";
   full?: boolean;
+  /** List only invoices changed after this time (see incrementalSince). Not with `full`. */
+  since?: Date | null;
 }): Promise<SyncResult> {
+  const since = opts.full ? null : opts.since ?? null;
   const d = db();
   const [log] = await d
     .insert(s.syncLogs)
-    .values({ triggeredBy: opts.triggeredBy, mode: opts.mode, rangeStart: opts.start, rangeEnd: opts.end, status: "running" })
+    .values({ triggeredBy: opts.triggeredBy, mode: opts.mode, rangeStart: opts.start, rangeEnd: opts.end, status: "running", incremental: !!since })
     .returning({ id: s.syncLogs.id });
 
   try {
     const aliases = await aliasMap();
-    const summaries = await listInvoices(opts.start, opts.end);
+    const summaries = await listInvoices(opts.start, opts.end, since ?? undefined);
 
     const candidates = summaries.filter(keepFromSummary);
     const droppedIds = summaries.filter((i) => !keepFromSummary(i)).map((i) => i.invoice_id);
@@ -189,7 +192,7 @@ export async function syncZohoInvoices(opts: {
       removed = del.length;
     }
 
-    const company = await syncCompanyInvoices(opts, summaries, subTotals);
+    const company = await syncCompanyInvoices({ ...opts, incremental: !!since }, summaries, subTotals);
 
     const result: SyncResult = {
       syncLogId: log.id,
@@ -223,7 +226,7 @@ export async function syncZohoInvoices(opts: {
  * and the next run continues. Rows whose invoice was voided, deleted or moved out of the range go.
  */
 async function syncCompanyInvoices(
-  opts: { start: string; end: string; mode: "manual" | "auto" | "cli"; full?: boolean },
+  opts: { start: string; end: string; mode: "manual" | "auto" | "cli"; full?: boolean; incremental: boolean },
   summaries: ZohoInvoiceSummary[],
   subTotals: Map<string, number>,
 ) {
@@ -233,10 +236,14 @@ async function syncCompanyInvoices(
     .map((i) => ({ i, channel: channelOf(i.salesperson_name) }))
     .filter((x): x is { i: ZohoInvoiceSummary; channel: string } => !!x.channel);
 
-  const stored = await d
+  // Incremental runs read back only the listed invoices; a full listing reads the whole range to find deletions.
+  const listedIds = summaries.map((i) => i.invoice_id);
+  const stored = opts.incremental && !listedIds.length ? [] : await d
     .select({ id: s.companyInvoices.invoiceId, lm: s.companyInvoices.lastModifiedTime, ch: s.companyInvoices.channel })
     .from(s.companyInvoices)
-    .where(and(gte(s.companyInvoices.invoiceDate, opts.start), lte(s.companyInvoices.invoiceDate, opts.end)));
+    .where(opts.incremental
+      ? inArray(s.companyInvoices.invoiceId, listedIds)
+      : and(gte(s.companyInvoices.invoiceDate, opts.start), lte(s.companyInvoices.invoiceDate, opts.end)));
   const known = new Map(stored.map((r) => [r.id, r]));
 
   const stale = opts.full
@@ -271,8 +278,10 @@ async function syncCompanyInvoices(
     });
   }
 
+  // Listed but no longer counted (voided, prefix removed) always go; unlisted rows go only on a full listing.
   const live = new Set(keep.map(({ i }) => i.invoice_id));
-  const gone = stored.filter((r) => !live.has(r.id)).map((r) => r.id);
+  const listed = new Set(listedIds);
+  const gone = stored.filter((r) => !live.has(r.id) && (!opts.incremental || listed.has(r.id))).map((r) => r.id);
   if (gone.length) await d.delete(s.companyInvoices).where(inArray(s.companyInvoices.invoiceId, gone));
 
   return { updated: rows.length, pending: stale.length - todo.length };
@@ -284,6 +293,22 @@ export async function reassignByAlias(zohoName: string, userId: number) {
     .update(s.invoices)
     .set({ userId })
     .where(sql`lower(trim(${s.invoices.salespersonRaw})) = lower(trim(${zohoName}))`);
+}
+
+/**
+ * Where an incremental sync can start: the last successful sync minus a 10-minute margin, if a full
+ * listing ran in the past 24 h. Otherwise null, so this run lists everything once (catches invoices
+ * deleted in Zoho, which a "changed since" list can't show).
+ */
+export async function incrementalSince(): Promise<Date | null> {
+  const d = db();
+  const [last] = await d.select({ at: s.syncLogs.syncedAt }).from(s.syncLogs)
+    .where(eq(s.syncLogs.status, "success")).orderBy(sql`${s.syncLogs.syncedAt} desc`).limit(1);
+  const [lastFull] = await d.select({ at: s.syncLogs.syncedAt }).from(s.syncLogs)
+    .where(and(eq(s.syncLogs.status, "success"), eq(s.syncLogs.incremental, false)))
+    .orderBy(sql`${s.syncLogs.syncedAt} desc`).limit(1);
+  if (!last || !lastFull || Date.now() - lastFull.at.getTime() > 24 * 3600_000) return null;
+  return new Date(last.at.getTime() - 10 * 60_000);
 }
 
 export async function lastSuccessfulSync() {

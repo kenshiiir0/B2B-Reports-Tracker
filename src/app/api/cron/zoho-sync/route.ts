@@ -2,15 +2,15 @@ import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { autoSyncDue } from "@/lib/auto-sync";
 import { DATA_TAG } from "@/lib/cache";
-import { monthRange, nowInManila } from "@/lib/period";
-import { lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
+import { syncWindow } from "@/lib/period";
+import { incrementalSince, lastSuccessfulSync, syncZohoInvoices } from "@/lib/sync";
 import { zohoConfigured } from "@/lib/zoho";
 
 export const maxDuration = 60;
 
 /**
  * Scheduled Zoho sync at 12:00 nn and 4:00 pm Manila (vercel.json: 04:00 and 08:00 UTC).
- * Vercel sends "Authorization: Bearer <CRON_SECRET>". Syncs the current month, unless someone
+ * Vercel sends "Authorization: Bearer <CRON_SECRET>". Syncs last month + this month, unless someone
  * already synced since the slot.
  */
 export async function GET(req: Request) {
@@ -24,10 +24,9 @@ export async function GET(req: Request) {
   if (!autoSyncDue(last ? last.syncedAt : null)) {
     return NextResponse.json({ skipped: true, reason: "already synced since the slot" });
   }
-  const { year, month } = nowInManila();
-  const { start, end } = monthRange(year, month);
+  const { start, end } = syncWindow();
   try {
-    const result = await syncZohoInvoices({ start, end, triggeredBy: null, mode: "auto" });
+    const result = await syncZohoInvoices({ start, end, triggeredBy: null, mode: "auto", since: await incrementalSince() });
     revalidateTag(DATA_TAG, { expire: 0 });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {

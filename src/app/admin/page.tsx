@@ -6,7 +6,7 @@ import { CountTst, RevenueTst } from "@/components/tst";
 import { StatGrid, StatTile } from "@/components/stat";
 import { dateTime, num, peso } from "@/lib/format";
 import { getMonthlyMetrics, grandTotal } from "@/lib/metrics";
-import { monthPace, monthRange, nowInManila, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
+import { monthPace, parsePeriod, workingDaysLeft, ymString } from "@/lib/period";
 import { requirePage } from "@/lib/rbac";
 import { getCompanyRanking } from "@/lib/ranking";
 import { lastSuccessfulSync } from "@/lib/sync";
@@ -31,8 +31,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const pace = monthPace(year, month);
   const total = grandTotal(rows.map((r) => r.m));
 
-  const now = nowInManila();
-  const cur = monthRange(now.year, now.month);
 
   return (
     <div className="space-y-6">
@@ -41,8 +39,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           {user.access.has("zoho.sync") && zohoConfigured() && (
             <SyncButton
               lastSynced={last ? dateTime(last.syncedAt) : null}
-              defaultStart={cur.start}
-              defaultEnd={cur.end}
               lastSyncedAt={last ? new Date(last.syncedAt).toISOString() : null}
               autoEnabled
             />
