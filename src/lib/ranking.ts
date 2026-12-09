@@ -2,16 +2,18 @@ import { and, gte, lte, sql } from "drizzle-orm";
 import { db, s } from "@/db";
 import { cached } from "./cache";
 import { KEEP_CHANNEL } from "./config";
-import { monthRange, nowInManila, todayIso } from "./period";
+import type { WeekBucket } from "@/db/schema";
+import { monthRange, nowInManila, todayIso, weekBucketForDate, WEEKS } from "./period";
 
 /**
- * Where B2B stands among the company's departments (Zoho salesperson prefixes), month to date and per day.
- * Other departments' amounts are used for the ranking only and never leave this function:
- * the result carries B2B's own figures, the company total, and the order of the channels.
+ * Where B2B stands among the company's departments (Zoho salesperson prefixes), month to date and per day,
+ * plus the same pivot as the team's export: Sum of Item Total by CHANNEL × WEEK.
  */
 export type CompanyRanking = {
   /** Channel names, best first, month to date. */
   order: string[];
+  /** Pivot rows in `order`: net sales per week bucket and for the month. */
+  pivot: { channel: string; weeks: Record<WeekBucket, number>; total: number }[];
   rank: number | null; // B2B's place month to date; null without B2B sales
   b2b: number;
   companyTotal: number;
@@ -49,6 +51,12 @@ export async function computeCompanyRanking(year: number, month: number): Promis
     byDay.get(r.date)!.set(r.channel, r.amount);
   }
 
+  const pivotMap = new Map<string, Record<WeekBucket, number>>();
+  for (const r of rows) {
+    if (!pivotMap.has(r.channel)) pivotMap.set(r.channel, Object.fromEntries(WEEKS.map((w) => [w, 0])) as Record<WeekBucket, number>);
+    pivotMap.get(r.channel)![weekBucketForDate(r.date)] += r.amount;
+  }
+
   const mtd = new Map<string, number>();
   const days: CompanyRanking["days"] = [];
   for (const [date, totals] of byDay) {
@@ -62,8 +70,10 @@ export async function computeCompanyRanking(year: number, month: number): Promis
     });
   }
 
+  const order = [...mtd.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c);
   return {
-    order: [...mtd.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([c]) => c),
+    order,
+    pivot: order.map((channel) => ({ channel, weeks: pivotMap.get(channel)!, total: mtd.get(channel) ?? 0 })),
     rank: placeOf(mtd, KEEP_CHANNEL),
     b2b: mtd.get(KEEP_CHANNEL) ?? 0,
     companyTotal: [...mtd.values()].reduce((a, b) => a + b, 0),
@@ -72,4 +82,4 @@ export async function computeCompanyRanking(year: number, month: number): Promis
   };
 }
 
-export const getCompanyRanking = cached("company-ranking-v1", computeCompanyRanking);
+export const getCompanyRanking = cached("company-ranking-v2", computeCompanyRanking);
