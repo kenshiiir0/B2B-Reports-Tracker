@@ -22,7 +22,7 @@ const loadAccount = unstable_cache(
       .from(s.users).where(eq(s.users.id, id)).limit(1);
     return u ?? null;
   },
-  ["account-access-v1"],
+  ["account-access-v2"],
   { tags: [ACCOUNTS_TAG], revalidate: 300 },
 );
 
