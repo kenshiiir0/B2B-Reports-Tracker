@@ -1,10 +1,8 @@
-import { saveCommitments } from "@/app/actions";
 import type { RepMetrics, Weekly } from "@/lib/metrics";
 import { num, peso, pct } from "@/lib/format";
 import { WEEKS } from "@/lib/period";
-import { ConfirmForm } from "./confirm";
 import { StatGrid, StatTile } from "./stat";
-import { Button, Card, CardHeader, Input } from "./ui";
+import { Card, CardHeader } from "./ui";
 
 export type TrackerLinks = { values: string; tlb: string; billing: string; calls: string };
 
@@ -21,16 +19,14 @@ export function KpiCards({ m, links, pace }: { m: RepMetrics; links?: TrackerLin
 }
 
 /** Values tracker: CMT vs actual per week, BTD and achievement. */
-export function ValuesTable({ m, editable, year, month, stats = true }: { m: RepMetrics; editable?: boolean; year: number; month: number; stats?: boolean }) {
+/** CMT is read-only here: commitments are typed on the Targets page by the target editor. */
+export function ValuesTable({ m, stats = true }: { m: RepMetrics; year?: number; month?: number; stats?: boolean }) {
   const btd = Math.max(0, m.target.values - m.values.total);
   return (
     <Card>
       <CardHeader title="Revenue vs commitments" description="Sum of billed line totals (net of VAT, voids excluded)" />
       <div className={stats ? "grid gap-6 p-5 lg:grid-cols-[1fr_260px]" : "p-5"}>
-        <ConfirmForm action={saveCommitments} showChanges title="Save your commitments?"
-          message="These are the weekly commitments (CMT) you changed. Admins see them on the trackers." confirmLabel="Yes, save" success="Commitments saved.">
-          <input type="hidden" name="year" value={year} />
-          <input type="hidden" name="month" value={month} />
+        <div>
           <table className="data">
             <thead>
               <tr><th>Week</th><th className="num">Commitment (CMT)</th><th className="num">Actual</th><th className="num">vs CMT</th></tr>
@@ -39,11 +35,7 @@ export function ValuesTable({ m, editable, year, month, stats = true }: { m: Rep
               {WEEKS.map((w) => (
                 <tr key={w}>
                   <td>{w}</td>
-                  <td className="num">
-                    {editable ? (
-                      <Input name={w} data-label={`${w} commitment`} defaultValue={m.cmt[w] || ""} inputMode="decimal" className="ml-auto w-36 text-right" placeholder="0" />
-                    ) : peso(m.cmt[w])}
-                  </td>
+                  <td className="num">{peso(m.cmt[w])}</td>
                   <td className="num">{peso(m.values[w])}</td>
                   <td className="num">{pct(m.values[w], m.cmt[w])}</td>
                 </tr>
@@ -54,8 +46,8 @@ export function ValuesTable({ m, editable, year, month, stats = true }: { m: Rep
               </tr>
             </tbody>
           </table>
-          {editable && <div className="mt-3 text-right"><Button variant="outline">Save commitments</Button></div>}
-        </ConfirmForm>
+          <p className="mt-3 text-xs text-slate-400">Commitments (CMT) are set on the Targets page.</p>
+        </div>
         {stats && <dl className="space-y-3 text-sm">
           <Stat label="Monthly target (100%)" value={peso(m.target.values)} />
           <Stat label="110% target" value={peso(m.target.stretch)} />

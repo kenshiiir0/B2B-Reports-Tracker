@@ -11,7 +11,7 @@ export default async function MyValues({ searchParams }: { searchParams: Promise
     <div className="space-y-6">
       <RepTitle title="Revenue" year={year} month={month} />
       <RepTrackerSummary label="Revenue" icon="revenue" money actual={m.values.total} target={m.target.values} year={year} month={month} />
-      <ValuesTable m={m} editable stats={false} year={year} month={month} />
+      <ValuesTable m={m} stats={false} year={year} month={month} />
     </div>
   );
 }

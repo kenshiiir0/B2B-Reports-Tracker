@@ -58,21 +58,27 @@ export async function logCall(formData: FormData) {
 }
 
 // ---------- Rep: weekly commitments ----------
-export async function saveCommitments(formData: FormData) {
-  const user = await requirePage("me.values");
+/** Weekly commitments (CMT) for every rep, typed on the Targets page by the target editor only. */
+export async function saveTeamCommitments(formData: FormData) {
+  await requireTargetEditor();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   if (!year || month < 1 || month > 12) throw new Error("Bad period");
-  for (const w of WEEKS) {
-    const amount = String(money(formData.get(w)));
-    await db().insert(s.commitments)
-      .values({ userId: user.id, year, month, weekBucket: w, amount })
-      .onConflictDoUpdate({
-        target: [s.commitments.userId, s.commitments.year, s.commitments.month, s.commitments.weekBucket],
-        set: { amount, updatedAt: new Date() },
-      });
+  const userIds = formData.getAll("userId").map(Number);
+  for (const uid of userIds) {
+    for (const w of WEEKS) {
+      const amount = String(money(formData.get(`${w}_${uid}`)));
+      await db().insert(s.commitments)
+        .values({ userId: uid, year, month, weekBucket: w, amount })
+        .onConflictDoUpdate({
+          target: [s.commitments.userId, s.commitments.year, s.commitments.month, s.commitments.weekBucket],
+          set: { amount, updatedAt: new Date() },
+        });
+    }
   }
   updateTag(DATA_TAG);
+  revalidatePath("/targets");
+  revalidatePath("/admin");
   revalidatePath("/me");
 }
 

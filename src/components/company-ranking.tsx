@@ -112,7 +112,7 @@ export function CompanyRanking({ r }: { r: Ranking }) {
             <ChannelPivot r={r} />
           </section>
 
-          <DayRanking days={r.days} asOf={r.asOf} />
+          <DayRanking days={r.days} asOf={r.asOf} channels={r.order} />
         </div>
       )}
     </Card>

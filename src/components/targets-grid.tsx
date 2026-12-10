@@ -10,7 +10,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
  */
 
 export type TargetRow = { id: number; shortName: string; values: Record<string, number> };
-type Col = { key: string; label: string; money: boolean; group: "core" | "product"; width: string };
+export type GridCol = { key: string; label: string; money: boolean; group: "core" | "product"; width: string };
+type Col = GridCol;
 
 const parse = (s: string) => Number(s.replace(/[₱,\s]/g, ""));
 const fmt = (n: number) => n.toLocaleString("en-PH", { maximumFractionDigits: 2 });
@@ -18,8 +19,14 @@ const show = (n: number) => (n ? fmt(n) : "");
 
 const GREEN = "#61A644";
 
-export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; brands: readonly string[]; canEdit: boolean }) {
-  const cols: Col[] = [
+/**
+ * `columns` replaces the default target columns (used by the Commitments grid); `groupLabel` names the single header group
+ * and `noun` ("targets" / "commitments") is used in the buttons and messages.
+ */
+export function TargetsGrid({ rows, brands = [], canEdit, columns, groupLabel = "Core KPIs", noun = "targets" }: {
+  rows: TargetRow[]; brands?: readonly string[]; canEdit: boolean; columns?: Col[]; groupLabel?: string; noun?: string;
+}) {
+  const cols: Col[] = columns ?? [
     { key: "values", label: "Values (₱)", money: true, group: "core", width: "min-w-[9.5rem]" },
     { key: "tlb", label: "TLB", money: false, group: "core", width: "min-w-[5rem]" },
     { key: "billing", label: "Billing Eff.", money: false, group: "core", width: "min-w-[5.5rem]" },
@@ -93,14 +100,14 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
   async function clearEdits() {
     const ok = await confirm({
       title: "Clear all your edits?",
-      message: `${dirty} changed ${dirty === 1 ? "cell goes" : "cells go"} back to the saved targets. Nothing is saved or deleted.`,
+      message: `${dirty} changed ${dirty === 1 ? "cell goes" : "cells go"} back to the saved ${noun}. Nothing is saved or deleted.`,
       confirmLabel: "Yes, clear edits", tone: "danger",
     });
     if (!ok) return;
     tableRef.current?.querySelectorAll<HTMLInputElement>("input[data-col]").forEach((el) => { el.value = el.defaultValue; });
     setHistory([]);
     recompute();
-    notify("Edits cleared. The table shows the saved targets again.");
+    notify(`Edits cleared. The table shows the saved ${noun} again.`);
   }
 
   /** Enter = next rep in the same column, Shift+Enter = previous rep. Tab moves right (browser default). */
@@ -124,8 +131,8 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
           <thead>
             <tr>
               <th rowSpan={2} className={`${stickyCell} z-20 border-b border-[#E2E8F0] px-4 py-2 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase`}>Rep</th>
-              <th colSpan={core} className="border-b-2 border-[#1EA0DA] bg-[#1EA0DA]/[0.06] px-2 pt-2 pb-1 text-left text-[11px] font-semibold tracking-wider text-[#1EA0DA] uppercase">Core KPIs</th>
-              <th colSpan={cols.length - core} className="border-b-2 border-l border-b-[#61A644] border-l-[#E2E8F0] bg-[#61A644]/[0.06] px-2 pt-2 pb-1 text-left text-[11px] font-semibold tracking-wider text-[#4E8A35] uppercase">Product targets (New Brands)</th>
+              <th colSpan={core} className="border-b-2 border-[#1EA0DA] bg-[#1EA0DA]/[0.06] px-2 pt-2 pb-1 text-left text-[11px] font-semibold tracking-wider text-[#1EA0DA] uppercase">{groupLabel}</th>
+              {cols.length > core && <th colSpan={cols.length - core} className="border-b-2 border-l border-b-[#61A644] border-l-[#E2E8F0] bg-[#61A644]/[0.06] px-2 pt-2 pb-1 text-left text-[11px] font-semibold tracking-wider text-[#4E8A35] uppercase">Product targets (New Brands)</th>}
             </tr>
             <tr>
               {cols.map((c, i) => (
@@ -214,7 +221,7 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
               Undo{history.length > 1 ? ` (${history.length})` : ""}
             </button>
             <button type="button" onClick={clearEdits} disabled={!dirty}
-              title={dirty ? "Put every cell back to the saved targets" : "No edits to clear"}
+              title={dirty ? `Put every cell back to the saved ${noun}` : "No edits to clear"}
               className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-red-300 hover:text-red-600 disabled:pointer-events-none disabled:opacity-40">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -232,7 +239,7 @@ export function TargetsGrid({ rows, brands, canEdit }: { rows: TargetRow[]; bran
             )}
             <button type="submit" style={{ backgroundColor: GREEN }}
               className="inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[#61A644]/40 focus-visible:outline-none">
-              Save targets
+              Save {noun}
             </button>
           </div>
         </div>

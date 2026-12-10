@@ -1,12 +1,12 @@
-import { copyTargetsFromPreviousMonth, saveTargets } from "@/app/actions";
+import { copyTargetsFromPreviousMonth, saveTargets, saveTeamCommitments } from "@/app/actions";
 import { ConfirmForm } from "@/components/confirm";
 import { MonthPicker } from "@/components/month-picker";
-import { TargetsGrid } from "@/components/targets-grid";
+import { TargetsGrid, type GridCol } from "@/components/targets-grid";
 import { Card, CardHeader, PageTitle } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
 import { num, peso, pct } from "@/lib/format";
 import { getMetrics, grandTotal } from "@/lib/metrics";
-import { parsePeriod, periodLabel, quarterOf, ymString } from "@/lib/period";
+import { parsePeriod, periodLabel, quarterOf, WEEKS, ymString } from "@/lib/period";
 import { requireTargetViewer } from "@/lib/rbac";
 
 export default async function TargetsPage({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
@@ -64,6 +64,28 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
                 id: r.id, shortName: r.shortName,
                 values: { values: t.values, tlb: t.tlb, billing: t.billing, calls: t.calls, ...Object.fromEntries(NEW_BRANDS.map((b) => [`nb_${b}`, t.newBrands[b] ?? 0])) },
               };
+            })} />
+        </ConfirmForm>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Weekly commitments (CMT)"
+          description={canEdit
+            ? "Each rep's commitment per week (W1 = 1–7, W2 = 8–14, W3 = 15–21, W4 = 22–end). Shown read-only on the trackers."
+            : "Read-only: only the target editor can change commitments."}
+        />
+        <ConfirmForm action={saveTeamCommitments} showChanges
+          title={`Save commitments for ${periodLabel(year, month)}?`}
+          message="These are the commitments you changed. The trackers, the Overview and the Excel export will use them."
+          confirmLabel="Yes, save commitments" success={`Commitments for ${periodLabel(year, month)} saved.`}>
+          <input type="hidden" name="year" value={year} />
+          <input type="hidden" name="month" value={month} />
+          <TargetsGrid canEdit={canEdit} noun="commitments" groupLabel="Commitment per week (₱)"
+            columns={WEEKS.map((w): GridCol => ({ key: w, label: w, money: true, group: "core", width: "min-w-[9rem]" }))}
+            rows={reps.map((r) => {
+              const c = metrics.get(r.id)!.cmt;
+              return { id: r.id, shortName: r.shortName, values: Object.fromEntries(WEEKS.map((w) => [w, c[w] ?? 0])) };
             })} />
         </ConfirmForm>
       </Card>
