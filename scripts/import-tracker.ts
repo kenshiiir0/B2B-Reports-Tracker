@@ -7,6 +7,8 @@
  * Options: --tracker <xlsx>  (default: Downloads/B2B SALES TRACKER (2).xlsx)
  *          --gform <xlsx>    (default: Downloads/Sales(Gform).xlsx)
  *          --months NOV,DEC  (TST sheets to read targets + weekly CMT from)
+ *          --calls-only      only step 3: replace the Google Form calls (targets, CMT, demo rows untouched).
+ *                            The live form sheet "Sales FMS" downloaded as xlsx has the same columns.
  *
  * What it does (safe to re-run; each part replaces what it loaded before):
  * 1. Deletes the demo seeder's rows: calls tagged "[demo]", DEMO- customers, the demo sync log.
@@ -40,6 +42,7 @@ const arg = (name: string, def: string) => {
   return i > 0 ? process.argv[i + 1] : def;
 };
 const APPLY = process.argv.includes("--apply");
+const CALLS_ONLY = process.argv.includes("--calls-only");
 const DL = join(homedir(), "Downloads");
 const TRACKER = arg("--tracker", join(DL, "B2B SALES TRACKER (2).xlsx"));
 const GFORM = arg("--gform", join(DL, "Sales(Gform).xlsx"));
@@ -68,7 +71,8 @@ const text = (v: Cell) => String(val(v) ?? "").replace(/\s+/g, " ").trim();
 async function main() {
   const d = db();
   const users = await d.select().from(s.users);
-  const reps = users.filter((u) => u.role === "rep");
+  // Who counts as a rep is users.is_rep (an admin who also sells counts as a rep).
+  const reps = users.filter((u) => u.isRep);
 
   // Sheet names → app rep. Matches on the short name; other spellings come from people.local.json.
   const localFile = join(__dirname, "people.local.json");
@@ -86,12 +90,12 @@ async function main() {
 
   // ---------- 2. targets + weekly CMT ----------
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(TRACKER);
+  if (!CALLS_ONLY) await wb.xlsx.readFile(TRACKER);
 
   type T = { values: number; tlb: number; billing: number; calls: number; nb: Record<string, number>; cmt: number[] };
   const plan = new Map<string, Map<number, T>>(); // "YYYY-MM" → userId → T
 
-  for (const mon of MONTHS) {
+  for (const mon of CALLS_ONLY ? [] : MONTHS) {
     const month = MON.indexOf(mon.toUpperCase()) + 1;
     const ws = wb.getWorksheet(`${mon.toUpperCase()}_TST`);
     if (!ws || !month) throw new Error(`Sheet ${mon}_TST not found in ${TRACKER}`);
@@ -169,7 +173,7 @@ async function main() {
     if (!(ts instanceof Date) || !hospital) return;
     const alias = FORM_EMAILS[email];
     const u = alias ? reps.find((r) => r.shortName.toLowerCase() === alias) : byEmail.get(email);
-    if (!u || u.role !== "rep") { unknownEmails.set(email, (unknownEmails.get(email) ?? 0) + 1); return; }
+    if (!u || !u.isRep) { unknownEmails.set(email, (unknownEmails.get(email) ?? 0) + 1); return; }
     // Excel stores Manila wall-clock time; exceljs reads it as UTC.
     const manilaIso = ts.toISOString().slice(0, 10);
     calls.push({
@@ -212,6 +216,14 @@ async function main() {
   if (!APPLY) { console.log("\nDry run. Add --apply to write."); return; }
 
   // ---------- apply ----------
+  if (!CALLS_ONLY) await applyTargets();
+  await d.delete(s.callLogs).where(eq(s.callLogs.outcome, GFORM_OUTCOME));
+  for (let i = 0; i < calls.length; i += 500) await d.insert(s.callLogs).values(calls.slice(i, i + 500));
+
+  const left = await d.select({ n: sql<number>`count(*)::int` }).from(s.callLogs).where(inArray(s.callLogs.outcome, [GFORM_OUTCOME]));
+  console.log(`\nApplied. Google Form calls in the database: ${left[0].n}.`);
+
+  async function applyTargets() {
   await d.delete(s.callLogs).where(like(s.callLogs.remarks, "[demo]%"));
   await d.delete(s.customers).where(like(s.customers.customerId, "DEMO-%"));
   await d.delete(s.syncLogs).where(eq(s.syncLogs.errorMessage, "Demo data (not from Zoho)"));
@@ -234,12 +246,7 @@ async function main() {
       if (rows.length) await d.insert(s.commitments).values(rows);
     }
   }
-
-  await d.delete(s.callLogs).where(eq(s.callLogs.outcome, GFORM_OUTCOME));
-  for (let i = 0; i < calls.length; i += 500) await d.insert(s.callLogs).values(calls.slice(i, i + 500));
-
-  const left = await d.select({ n: sql<number>`count(*)::int` }).from(s.callLogs).where(inArray(s.callLogs.outcome, [GFORM_OUTCOME]));
-  console.log(`\nApplied. Google Form calls in the database: ${left[0].n}.`);
+  }
 }
 
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
