@@ -11,6 +11,7 @@ import { NEW_BRANDS } from "@/lib/config";
 import { nowInManila, quarterOf, weekBucketForDay, WEEKS } from "@/lib/period";
 import { ACCOUNTS_TAG, requirePage, requireTargetEditor } from "@/lib/rbac";
 import { reassignByAlias } from "@/lib/sync";
+import { logTargetChanges, type FieldChange } from "@/lib/target-history";
 
 const money = (v: FormDataEntryValue | null) => {
   const n = Number(String(v ?? "").replace(/[₱,\s]/g, ""));
@@ -60,14 +61,20 @@ export async function logCall(formData: FormData) {
 // ---------- Rep: weekly commitments ----------
 /** Weekly commitments (CMT) for every rep, typed on the Targets page by the target editor only. */
 export async function saveTeamCommitments(formData: FormData) {
-  await requireTargetEditor();
+  const editor = await requireTargetEditor();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   if (!year || month < 1 || month > 12) throw new Error("Bad period");
   const userIds = formData.getAll("userId").map(Number);
+  // what was there before, for the edit history
+  const before = await db().select().from(s.commitments).where(and(eq(s.commitments.year, year), eq(s.commitments.month, month)));
+  const old = new Map(before.map((c) => [`${c.userId}:${c.weekBucket}`, Number(c.amount)]));
+  const changes: FieldChange[] = [];
   for (const uid of userIds) {
     for (const w of WEEKS) {
-      const amount = String(money(formData.get(`${w}_${uid}`)));
+      const value = money(formData.get(`${w}_${uid}`));
+      changes.push({ userId: uid, field: `cmt:${w}`, oldValue: old.get(`${uid}:${w}`) ?? null, newValue: value });
+      const amount = String(value);
       await db().insert(s.commitments)
         .values({ userId: uid, year, month, weekBucket: w, amount })
         .onConflictDoUpdate({
@@ -76,6 +83,7 @@ export async function saveTeamCommitments(formData: FormData) {
         });
     }
   }
+  await logTargetChanges({ kind: "cmt", year, month, changedBy: editor.id, changes });
   updateTag(DATA_TAG);
   revalidatePath("/targets");
   revalidatePath("/admin");
@@ -89,10 +97,18 @@ export async function saveTargets(formData: FormData) {
   const month = Number(formData.get("month"));
   if (!year || month < 1 || month > 12) throw new Error("Bad period");
   const userIds = formData.getAll("userId").map(Number);
+  // what was there before, for the edit history
+  const before = new Map((await db().select().from(s.targets)
+    .where(and(eq(s.targets.year, year), eq(s.targets.month, month)))).map((t) => [t.userId, t]));
+  const changes: FieldChange[] = [];
 
   for (const uid of userIds) {
     const f = (k: string) => formData.get(`${k}_${uid}`);
     const newBrandsTargets = Object.fromEntries(NEW_BRANDS.map((b) => [b, money(f(`nb_${b}`))]));
+    changes.push(...targetFieldChanges(uid, before.get(uid), {
+      values: money(f("values")), tlb: Math.round(money(f("tlb"))), billing: Math.round(money(f("billing"))),
+      calls: Math.round(money(f("calls"))), newBrands: newBrandsTargets,
+    }));
     const row = {
       valuesTarget: String(money(f("values"))),
       tlbTarget: Math.round(money(f("tlb"))),
@@ -106,25 +122,46 @@ export async function saveTargets(formData: FormData) {
       .values({ userId: uid, year, month, quarter: quarterOf(month), ...row })
       .onConflictDoUpdate({ target: [s.targets.userId, s.targets.year, s.targets.month], set: row });
   }
+  await logTargetChanges({ kind: "save", year, month, changedBy: editor.id, changes });
   updateTag(DATA_TAG);
   revalidatePath("/targets");
   revalidatePath("/admin");
 }
 
+/** One rep's target numbers before (a targets row, or none) and after, as history rows. */
+function targetFieldChanges(userId: number, old: typeof s.targets.$inferSelect | undefined,
+  next: { values: number; tlb: number; billing: number; calls: number; newBrands: Record<string, number> }): FieldChange[] {
+  const was = (v: number | string | undefined) => (old ? Number(v ?? 0) : null);
+  const brands = new Set([...Object.keys(next.newBrands), ...Object.keys(old?.newBrandsTargets ?? {})]);
+  return [
+    { userId, field: "values", oldValue: was(old?.valuesTarget), newValue: next.values },
+    { userId, field: "tlb", oldValue: was(old?.tlbTarget), newValue: next.tlb },
+    { userId, field: "billing", oldValue: was(old?.billingEffTarget), newValue: next.billing },
+    { userId, field: "calls", oldValue: was(old?.callsTarget), newValue: next.calls },
+    ...[...brands].map((b) => ({ userId, field: `nb:${b}`, oldValue: old ? Number(old.newBrandsTargets?.[b] ?? 0) : null, newValue: Number(next.newBrands[b] ?? 0) })),
+  ];
+}
+
 /** Copy every rep's targets from the previous month into this month (only where missing). */
 export async function copyTargetsFromPreviousMonth(formData: FormData) {
-  await requireTargetEditor();
+  const editor = await requireTargetEditor();
   const year = Number(formData.get("year"));
   const month = Number(formData.get("month"));
   const py = month === 1 ? year - 1 : year;
   const pm = month === 1 ? 12 : month - 1;
   const prev = await db().select().from(s.targets).where(and(eq(s.targets.year, py), eq(s.targets.month, pm)));
+  const changes: FieldChange[] = [];
   for (const t of prev) {
-    await db().insert(s.targets).values({
+    const added = await db().insert(s.targets).values({
       userId: t.userId, year, month, quarter: quarterOf(month), valuesTarget: t.valuesTarget, tlbTarget: t.tlbTarget,
       billingEffTarget: t.billingEffTarget, callsTarget: t.callsTarget, newBrandsTargets: t.newBrandsTargets,
-    }).onConflictDoNothing();
+      updatedBy: editor.id,
+    }).onConflictDoNothing().returning({ id: s.targets.id });
+    if (added.length) changes.push(...targetFieldChanges(t.userId, undefined, {
+      values: Number(t.valuesTarget), tlb: t.tlbTarget, billing: t.billingEffTarget, calls: t.callsTarget, newBrands: t.newBrandsTargets,
+    }));
   }
+  await logTargetChanges({ kind: "copy", year, month, changedBy: editor.id, changes });
   updateTag(DATA_TAG);
   revalidatePath("/targets");
 }

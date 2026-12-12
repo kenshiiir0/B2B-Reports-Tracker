@@ -1,4 +1,5 @@
 import { copyTargetsFromPreviousMonth, saveTargets, saveTeamCommitments } from "@/app/actions";
+import Link from "next/link";
 import { ConfirmForm } from "@/components/confirm";
 import { MonthPicker } from "@/components/month-picker";
 import { TargetsGrid, type GridCol } from "@/components/targets-grid";
@@ -33,6 +34,12 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
         <a href="#monthly-targets" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">Monthly targets</a>
         <a href="#weekly-commitments" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">Weekly commitments</a>
         <a href="#quarterly-progress" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">Quarterly progress</a>
+        <Link href={`/targets/history?ym=${ymString(year, month)}`} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" strokeLinecap="round" strokeLinejoin="round" /><path d="M3 3v5h5M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Edit history
+        </Link>
       </nav>
 
       <Card id="monthly-targets">

@@ -206,3 +206,25 @@ export const emailLogs = pgTable("email_logs", {
   index("email_logs_created_idx").on(t.createdAt),
   uniqueIndex("email_logs_slot_once").on(t.slot).where(sql`kind = 'scheduled' and status in ('sending', 'sent')`),
 ]);
+
+// Every change made on the Targets page (targets and weekly CMT): one row per changed number.
+// Rows from one Save share a batch id, so the history page can show each save as one entry.
+export const targetChanges = pgTable("target_changes", {
+  id: serial("id").primaryKey(),
+  batchId: text("batch_id").notNull(),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  changedBy: integer("changed_by").references(() => users.id, { onDelete: "set null" }),
+  /** save | copy | cmt */
+  kind: text("kind").notNull(),
+  year: integer("year").notNull(),
+  month: integer("month").notNull(),
+  /** The rep whose target changed. */
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** values | tlb | billing | calls | nb:<brand> | cmt:W1..W4 */
+  field: text("field").notNull(),
+  oldValue: numeric("old_value", { precision: 14, scale: 2 }),
+  newValue: numeric("new_value", { precision: 14, scale: 2 }).notNull(),
+}, (t) => [
+  index("target_changes_period_idx").on(t.year, t.month, t.changedAt),
+  index("target_changes_batch_idx").on(t.batchId),
+]);
