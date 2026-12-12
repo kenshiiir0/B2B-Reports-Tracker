@@ -1,31 +1,87 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #0f766e;
+  --color-brand: #5839ce;
+  --color-brand-hover: #4729b6;
   --color-brand-foreground: #ffffff;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-brand-soft: #f0ebff;
+  --color-ink: #211c34;
+  --color-canvas: #f7f7fb;
+  --color-line: #e4e2ef;
+  --color-shell: #211a36;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+
+  button:enabled, summary {
+    cursor: pointer;
+  }
+
+  [id] {
+    scroll-margin-top: 5rem;
+  }
 }
 
-table.data {
-  @apply w-full text-sm;
-}
-table.data th {
-  @apply border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase whitespace-nowrap;
-}
-table.data td {
-  @apply border-t border-slate-100 px-3 py-2.5 whitespace-nowrap text-slate-700;
-}
-table.data tbody tr:hover td {
-  @apply bg-slate-50/70;
-}
-table.data td.num,
-table.data th.num {
-  @apply text-right tabular-nums;
-}
-table.data tr.total td {
-  @apply border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900;
+@layer components {
+  .workspace-card {
+    @apply min-w-0 rounded-2xl border border-line bg-white;
+    box-shadow: 0 2px 4px rgb(33 26 54 / 4%);
+  }
+
+  .report-scroll {
+    @apply max-w-full overflow-x-auto rounded-b-2xl;
+    contain: layout paint;
+    scrollbar-color: #b7aeca transparent;
+  }
+
+  .workspace-sidebar {
+    @apply bg-shell text-white;
+    background-image: linear-gradient(155deg, #2c2147, #1d172e 50%);
+  }
+
+  .workspace-sidebar :focus-visible {
+    outline-color: #d5c9ff;
+  }
+
+  .sign-in-art {
+    background:
+      radial-gradient(ellipse at 6% 94%, #5639a0 0%, transparent 60%),
+      radial-gradient(ellipse at 94% 12%, #4b377d 0%, transparent 52%),
+      #241b3b;
+  }
+
+  table.data {
+    @apply w-full text-sm;
+  }
+
+  table.data th {
+    @apply border-y border-line bg-[#f7f6fb] px-4 py-3 text-left text-xs font-semibold whitespace-nowrap text-slate-700;
+  }
+
+  table.data td {
+    @apply border-t border-line/65 px-4 py-3 whitespace-nowrap text-slate-700;
+  }
+
+  table.data tbody tr:hover td,
+  table.data tbody tr:focus-within td {
+    @apply bg-[#f8f6ff];
+  }
+
+  table.data td.num,
+  table.data th.num {
+    @apply text-right tabular-nums;
+  }
+
+  table.data tr.total td {
+    @apply border-t-line bg-[#f4f1fc] font-semibold text-ink;
+  }
 }

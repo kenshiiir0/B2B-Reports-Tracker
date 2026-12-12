@@ -2,7 +2,7 @@ import { copyTargetsFromPreviousMonth, saveTargets, saveTeamCommitments } from "
 import { ConfirmForm } from "@/components/confirm";
 import { MonthPicker } from "@/components/month-picker";
 import { TargetsGrid, type GridCol } from "@/components/targets-grid";
-import { Card, CardHeader, PageTitle } from "@/components/ui";
+import { Card, CardHeader, PageTitle, ReportScroll } from "@/components/ui";
 import { NEW_BRANDS } from "@/lib/config";
 import { num, peso, pct } from "@/lib/format";
 import { getMetrics, grandTotal } from "@/lib/metrics";
@@ -29,7 +29,13 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
         action={<MonthPicker value={ymString(year, month)} />}
       />
 
-      <Card>
+      <nav aria-label="Targets on this page" className="flex flex-wrap gap-2 text-sm font-semibold text-brand-hover">
+        <a href="#monthly-targets" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">Monthly targets</a>
+        <a href="#weekly-commitments" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">Weekly commitments</a>
+        <a href="#quarterly-progress" className="rounded-lg border border-line bg-white px-3 py-2 hover:bg-brand-soft">Quarterly progress</a>
+      </nav>
+
+      <Card id="monthly-targets">
         <CardHeader
           title="Monthly targets"
           description={canEdit
@@ -42,7 +48,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               confirmLabel="Yes, copy" success={`Last month's targets copied into ${periodLabel(year, month)} where they were empty.`}>
               <input type="hidden" name="year" value={year} /><input type="hidden" name="month" value={month} />
               <button type="submit" title="Fills only the reps with no targets this month. You confirm before anything is copied."
-                className="inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-[#1EA0DA] hover:text-[#1EA0DA]">
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-soft">
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" strokeLinecap="round" />
                 </svg>
@@ -68,7 +74,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
         </ConfirmForm>
       </Card>
 
-      <Card>
+      <Card id="weekly-commitments">
         <CardHeader
           title="Weekly commitments (CMT)"
           description={canEdit
@@ -90,9 +96,9 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
         </ConfirmForm>
       </Card>
 
-      <Card>
-        <CardHeader title={`Q${q} ${year} progress`} description="Read-only. Target vs actual summed across the quarter's months." />
-        <div className="overflow-x-auto">
+      <Card id="quarterly-progress">
+        <CardHeader title={`Q${q} ${year} progress`} description="Targets and results across the three months of the quarter." />
+        <ReportScroll label="Quarterly progress by rep">
           <table className="data">
             <thead><tr><th>Rep</th><th className="num">Values</th><th className="num">%</th><th className="num">TLB</th><th className="num">Billing Eff.*</th><th className="num">Calls</th></tr></thead>
             <tbody>
@@ -109,8 +115,8 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table>
-          <p className="px-5 py-3 text-xs text-slate-400">* Quarterly billing efficiency adds up each month&apos;s unique customers.</p>
-        </div>
+        </ReportScroll>
+        <p className="border-t border-line px-5 py-3 text-xs text-slate-600">* Quarterly billing efficiency adds up each month&apos;s unique customers.</p>
       </Card>
     </div>
   );

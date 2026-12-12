@@ -4,6 +4,7 @@ import { peso } from "@/lib/format";
 import { dateOnly, ordinal, weekdayName } from "@/lib/rank-format";
 import { KEEP_CHANNEL } from "@/lib/config";
 import type { CompanyRanking } from "@/lib/ranking";
+import { ReportScroll } from "./ui";
 
 export const DAY_WEEKS = [
   { w: "W1", from: 1, to: 7 }, { w: "W2", from: 8, to: 14 }, { w: "W3", from: 15, to: 21 }, { w: "W4", from: 22, to: 31 },
@@ -43,17 +44,16 @@ export function DayRanking({ days, asOf, channels }: { days: CompanyRanking["day
     <section>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-700">B2B ranking per day</h3>
-        <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-slate-50 p-0.5" role="tablist">
+        <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-slate-50 p-0.5" role="group" aria-label="Reporting week">
           {DAY_WEEKS.map((x) => {
             return (
               <button
                 key={x.w}
                 type="button"
-                role="tab"
-                aria-selected={week === x.w}
+                aria-pressed={week === x.w}
                 onClick={() => setWeek(x.w)}
                 className={`rounded-md px-3 py-1 text-sm font-medium ${
-                  week === x.w ? "bg-white text-[#0B7FB0] shadow-sm ring-1 ring-[#1EA0DA]/30" : "text-slate-600 hover:text-slate-900"
+                  week === x.w ? "bg-brand-soft text-brand-hover ring-1 ring-brand/20" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {x.w}
@@ -62,14 +62,14 @@ export function DayRanking({ days, asOf, channels }: { days: CompanyRanking["day
           })}
         </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+      <ReportScroll label="Daily sales by department" className="rounded-xl border border-line">
         <table className="w-full text-sm">
           <thead>
-            <tr className="h-10 border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] tracking-wide text-slate-500 uppercase">
+            <tr className="h-10 border-b border-[#E2E8F0] bg-[#f7f6fb] text-[11px] tracking-wide text-slate-500 uppercase">
               <th className={`${CELL} text-left font-semibold`}>Date</th>
               <th className={`${CELL} text-left font-semibold`}>Day</th>
               {cols.map((c) => (
-                <th key={c} className={`${CELL} text-right font-semibold ${c === KEEP_CHANNEL ? "bg-[#F0F9FF] text-[#0B7FB0]" : ""}`}>
+                <th key={c} className={`${CELL} text-right font-semibold ${c === KEEP_CHANNEL ? "bg-brand-soft text-brand-hover" : ""}`}>
                   {c === KEEP_CHANNEL ? "B2B sales" : c}
                 </th>
               ))}
@@ -84,7 +84,7 @@ export function DayRanking({ days, asOf, channels }: { days: CompanyRanking["day
                 {cols.map((c) => {
                   const v = c === KEEP_CHANNEL ? d.b2b : d.channels[c] ?? 0;
                   return (
-                    <td key={c} className={`${CELL} text-right whitespace-nowrap tabular-nums ${c === KEEP_CHANNEL ? "bg-[#F0F9FF]/60 font-semibold text-slate-900" : "text-slate-700"}`}>
+                    <td key={c} className={`${CELL} text-right whitespace-nowrap tabular-nums ${c === KEEP_CHANNEL ? "bg-brand-soft/60 font-semibold text-slate-900" : "text-slate-700"}`}>
                       {v ? peso(v) : <span className="text-slate-400">—</span>}
                     </td>
                   );
@@ -94,8 +94,8 @@ export function DayRanking({ days, asOf, channels }: { days: CompanyRanking["day
             ))}
           </tbody>
         </table>
-      </div>
-      <p className="mt-2 text-xs text-slate-500">Each department&apos;s sales that day (net of VAT). Rank = B2B&apos;s place among the departments that sold that day.</p>
+      </ReportScroll>
+      <p className="mt-2 text-xs text-slate-600">Each department&apos;s sales that day (net of VAT). Rank = B2B&apos;s place among the departments that sold that day.</p>
     </section>
   );
 }

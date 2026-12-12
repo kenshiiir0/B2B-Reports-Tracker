@@ -28,8 +28,7 @@ export function TeamTitle({ title, year, month, filter }: { title: string; year:
       title={title}
       eyebrow="Team trackers"
       period={{ year, month }}
-      subtitle="Whole team"
-      action={<div className="flex items-center gap-2">{filter}<MonthPicker value={ymString(year, month)} /></div>}
+      action={<div className="flex flex-wrap items-center gap-2"><MonthPicker value={ymString(year, month)} />{filter}</div>}
     />
   );
 }

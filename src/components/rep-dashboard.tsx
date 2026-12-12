@@ -31,7 +31,7 @@ export function RepTitle({ title, year, month, action, filter, eyebrow = "My tra
       eyebrow={eyebrow}
       subtitle={subtitle}
       period={{ year, month }}
-      action={<div className="flex items-center gap-2">{filter}<MonthPicker value={ymString(year, month)} />{action}</div>}
+      action={<div className="flex flex-wrap items-center gap-2"><MonthPicker value={ymString(year, month)} />{filter}{action}</div>}
     />
   );
 }

@@ -4,6 +4,12 @@ import { Icon, type IconName } from "./sidebar-links";
 import { percent, pct } from "@/lib/format";
 import { Card, Progress, cx } from "./ui";
 
+const ICON_TONES: Partial<Record<IconName, string>> = {
+  tlb: "bg-blue-50 text-blue-800",
+  billing: "bg-teal-50 text-teal-800",
+  calls: "bg-amber-50 text-amber-800",
+};
+
 /** On pace = achieved share of target ≥ share of the month's working days done. */
 export function paceStatus(actual: number, target: number, pace: number) {
   if (!target) return null;
@@ -29,31 +35,41 @@ export function StatTile({ label, icon, value, actual, target, fmt, pace, href, 
   const status = hasTarget && pace !== undefined ? paceStatus(actual, target, pace) : null;
   const shown = value ?? (actual !== undefined && fmt ? fmt(actual) : null);
   const body = (
-    <Card className={cx("flex h-full flex-col p-5", href && "transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md", accent && "border-teal-200 bg-teal-50/40")}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-medium text-slate-600">
-          {icon && <span className="flex size-7 items-center justify-center rounded-md bg-teal-50 text-teal-700"><Icon name={icon} className="size-4" /></span>}
-          {label}
-        </p>
-        {status && <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-semibold", status.tone)}>{status.label}</span>}
-      </div>
-      <p className="mt-3 text-[28px] leading-none font-bold tracking-tight text-slate-900 tabular-nums">{shown}</p>
+    <Card className={cx("flex h-full flex-col p-4 sm:p-5", href && "transition hover:border-[#a894ec] hover:shadow-md motion-safe:hover:-translate-y-0.5", accent && "border-[#d8cbf9] bg-[#fbf9ff]")}>
+      {(icon || href) && (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          {icon && (
+            <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-xl", ICON_TONES[icon] ?? "bg-brand-soft text-brand")}>
+              <Icon name={icon} className="size-[19px]" />
+            </span>
+          )}
+          {href && <span aria-hidden="true" className="ml-auto text-lg leading-none text-brand">↗</span>}
+        </div>
+      )}
+      <p className="text-sm font-semibold text-slate-700">{label}</p>
+      <p className="mt-1 text-[clamp(1.55rem,2.1vw,2.15rem)] leading-tight font-bold tracking-[-0.045em] break-words text-ink tabular-nums">{shown}</p>
       {hasTarget && fmt && (
         <>
-          <p className="mt-1.5 mb-3 text-xs text-slate-500">
-            of {fmt(target)} target · <span className="font-semibold text-slate-700">{pct(actual, target)}</span>
-          </p>
-          <div className="mt-auto"><Progress actual={actual} target={target} pace={pace} /></div>
+          <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-600">
+            <span>{target > 0 ? `Target ${fmt(target)}` : "No target set"}</span>
+            {target > 0 && <span className="font-bold text-ink tabular-nums">{pct(actual, target)}</span>}
+          </div>
+          {target > 0 && (
+            <div className="mt-auto">
+              <Progress actual={actual} target={target} pace={pace} />
+              {status && <span className={cx("mt-2.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold", status.tone)}>{status.label}</span>}
+            </div>
+          )}
         </>
       )}
       {sub && <p className={cx("text-xs text-slate-500", hasTarget ? "mt-2" : "mt-1.5")}>{sub}</p>}
     </Card>
   );
-  return href ? <Link href={href} className="block">{body}</Link> : body;
+  return href ? <Link href={href} className="block min-w-0 rounded-2xl">{body}</Link> : body;
 }
 
 export function StatGrid({ children, cols = 4 }: { children: ReactNode; cols?: 3 | 4 }) {
-  return <div className={cx("grid gap-4 sm:grid-cols-2", cols === 4 ? "xl:grid-cols-4" : "lg:grid-cols-3")}>{children}</div>;
+  return <div className={cx("grid gap-3 sm:grid-cols-2 sm:gap-4", cols === 4 ? "lg:grid-cols-2 xl:grid-cols-4" : "lg:grid-cols-3")}>{children}</div>;
 }
 
 /** Reps ranked by % of target, as horizontal bars with the pace marker. */
@@ -76,7 +92,7 @@ export function RankBars({ title, rows, fmt, pace }: {
           const name = r.href ? <Link href={r.href} className="hover:text-brand hover:underline">{r.name}</Link> : r.name;
           const status = paceStatus(r.actual, r.target, pace);
           return (
-            <li key={r.name} className="grid grid-cols-[1.5rem_7rem_1fr_auto] items-center gap-3 px-5 py-2.5 text-sm sm:grid-cols-[1.5rem_8rem_1fr_9rem_6.5rem]">
+            <li key={r.name} className="grid grid-cols-[1rem_minmax(3rem,1fr)_minmax(2rem,1fr)_auto] items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-5 text-sm sm:grid-cols-[1.5rem_8rem_1fr_9rem_6.5rem]">
               <span className="text-xs font-semibold text-slate-400">{i + 1}</span>
               <span className="truncate font-medium text-slate-800">{name}</span>
               <Progress actual={r.actual} target={r.target} pace={pace} />

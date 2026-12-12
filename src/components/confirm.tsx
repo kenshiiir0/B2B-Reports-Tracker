@@ -68,11 +68,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
 
       <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={(e) => { e.preventDefault(); finish(false); }}
-        className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40">
+        className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-0 shadow-xl backdrop:bg-shell/55">
         {opts && (
           <div>
             <div className="flex items-start gap-3 px-5 pt-5">
-              <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${danger ? "bg-red-100 text-red-700" : "bg-teal-100 text-teal-800"}`}>
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${danger ? "bg-red-100 text-red-700" : "bg-brand-soft text-brand-hover"}`}>
                 <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   {danger
                     ? <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" strokeLinecap="round" strokeLinejoin="round" />
@@ -106,12 +106,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             )}
             <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
               {opts.nothingChanged ? (
-                <button type="button" autoFocus onClick={() => finish(false)} className="rounded-md bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground hover:bg-teal-800">OK</button>
+                <button type="button" autoFocus onClick={() => finish(false)} className="min-h-10 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-brand-hover">OK</button>
               ) : (
                 <>
-                  <button type="button" autoFocus onClick={() => finish(false)} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-slate-50">Cancel</button>
+                  <button type="button" autoFocus onClick={() => finish(false)} className="min-h-10 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:bg-brand-soft">Cancel</button>
                   <button type="button" onClick={() => finish(true)}
-                    className={`rounded-md px-3.5 py-2 text-sm font-medium text-white ${danger ? "bg-red-600 hover:bg-red-700" : "bg-brand hover:bg-teal-800"}`}>
+                    className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold text-white ${danger ? "bg-red-600 hover:bg-red-700" : "bg-brand hover:bg-brand-hover"}`}>
                     {opts.confirmLabel ?? "Yes, save"}
                   </button>
                 </>

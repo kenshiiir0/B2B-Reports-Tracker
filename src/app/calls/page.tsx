@@ -5,7 +5,6 @@ import { parsePage } from "@/components/pager";
 import { loadRep, RepTitle, RepTrackerSummary } from "@/components/rep-dashboard";
 import { CardSkeleton } from "@/components/skeleton";
 import { ActivityTable } from "@/components/tracker";
-import { Button } from "@/components/ui";
 import { parsePeriod } from "@/lib/period";
 import { requirePage } from "@/lib/rbac";
 
@@ -16,8 +15,8 @@ export default async function EffectiveCalls({ searchParams }: { searchParams: P
   const { m } = await loadRep(user.id, year, month);
   return (
     <div className="space-y-6">
-      <RepTitle title="Effective Calls" year={year} month={month} action={<Link href="/calls/new"><Button>+ Log a call</Button></Link>} />
-      {sp.logged && <p className="rounded-md bg-green-50 px-4 py-2 text-sm text-green-800">Call saved.</p>}
+      <RepTitle title="Effective Calls" year={year} month={month} action={<Link href="/calls/new" className="inline-flex min-h-10 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">+ Log a call</Link>} />
+      {sp.logged && <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">Call saved.</p>}
       <RepTrackerSummary label="Effective Calls" icon="calls" actual={m.calls.total} target={m.target.calls} year={year} month={month} />
       <ActivityTable m={m} rows={["calls"]} title="Effective calls by week" description="Distinct customers called each week; the month counts a customer once." />
       <Suspense key={`${sp.ym}-${sp.p}`} fallback={<CardSkeleton rows={10} />}>

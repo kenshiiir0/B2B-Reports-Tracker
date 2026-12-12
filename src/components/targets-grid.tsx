@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportScroll } from "./ui";
 import { useConfirm } from "@/components/confirm";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
@@ -16,8 +17,6 @@ type Col = GridCol;
 const parse = (s: string) => Number(s.replace(/[₱,\s]/g, ""));
 const fmt = (n: number) => n.toLocaleString("en-PH", { maximumFractionDigits: 2 });
 const show = (n: number) => (n ? fmt(n) : "");
-
-const GREEN = "#61A644";
 
 /**
  * `columns` replaces the default target columns (used by the Commitments grid); `groupLabel` names the single header group
@@ -126,17 +125,17 @@ export function TargetsGrid({ rows, brands = [], canEdit, columns, groupLabel = 
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <ReportScroll label={`Team ${noun}`} className="rounded-none">
         <table ref={tableRef} className="w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
               <th rowSpan={2} className={`${stickyCell} z-20 border-b border-[#E2E8F0] px-4 py-2 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase`}>Rep</th>
-              <th colSpan={core} className="border-b-2 border-[#1EA0DA] bg-[#1EA0DA]/[0.06] px-2 pt-2 pb-1 text-left text-[11px] font-semibold tracking-wider text-[#1EA0DA] uppercase">{groupLabel}</th>
-              {cols.length > core && <th colSpan={cols.length - core} className="border-b-2 border-l border-b-[#61A644] border-l-[#E2E8F0] bg-[#61A644]/[0.06] px-2 pt-2 pb-1 text-left text-[11px] font-semibold tracking-wider text-[#4E8A35] uppercase">Product targets (New Brands)</th>}
+              <th colSpan={core} className="border-b border-[#ded2ff] bg-brand-soft px-3 py-2 text-left text-xs font-semibold text-brand-hover">{groupLabel}</th>
+              {cols.length > core && <th colSpan={cols.length - core} className="border-b border-l border-line bg-teal-50 px-3 py-2 text-left text-xs font-semibold text-teal-800">Product targets (New Brands)</th>}
             </tr>
             <tr>
               {cols.map((c, i) => (
-                <th key={c.key} className={`${th} border-b border-[#E2E8F0] ${c.group === "core" ? "bg-[#1EA0DA]/[0.03] text-slate-600" : "bg-[#61A644]/[0.03] text-slate-600"} ${i === core ? "border-l border-l-[#E2E8F0]" : ""}`}>{c.label}</th>
+                <th key={c.key} className={`${th} border-b border-[#E2E8F0] ${c.group === "core" ? "bg-[#f8f5ff] text-slate-700" : "bg-[#f4faf9] text-slate-700"} ${i === core ? "border-l border-l-[#E2E8F0]" : ""}`}>{c.label}</th>
               ))}
             </tr>
           </thead>
@@ -173,7 +172,7 @@ export function TargetsGrid({ rows, brands = [], canEdit, columns, groupLabel = 
                         onKeyDown={canEdit ? onKeyDown : undefined}
                         className={`${c.width} w-full rounded-[4px] border px-2 py-1.5 text-right tabular-nums text-slate-900 outline-none transition-colors placeholder:text-[#94A3B8] data-[zero=true]:text-[#94A3B8] ${
                           canEdit
-                            ? "border-[#E2E8F0] bg-white hover:border-slate-300 focus:border-[#1EA0DA] focus:ring-2 focus:ring-[#1EA0DA]/20 data-[changed=true]:border-amber-300 data-[changed=true]:bg-amber-50"
+                            ? "border-[#E2E8F0] bg-white hover:border-slate-300 focus:border-brand focus:ring-2 focus:ring-brand/20 data-[changed=true]:border-amber-300 data-[changed=true]:bg-amber-50"
                             : "cursor-default border-transparent bg-transparent"
                         }`}
                       />
@@ -202,7 +201,7 @@ export function TargetsGrid({ rows, brands = [], canEdit, columns, groupLabel = 
             </tr>
           </tfoot>
         </table>
-      </div>
+      </ReportScroll>
 
       {canEdit && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
@@ -214,7 +213,7 @@ export function TargetsGrid({ rows, brands = [], canEdit, columns, groupLabel = 
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={undo} disabled={!history.length}
               title={history.length ? `Undo: ${history.at(-1)!.label} back to ${history.at(-1)!.before || "0"}` : "Nothing to undo"}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-[#1EA0DA] hover:text-[#1EA0DA] disabled:pointer-events-none disabled:opacity-40">
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand hover:text-brand disabled:pointer-events-none disabled:opacity-40">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M9 14 4 9l5-5" strokeLinecap="round" strokeLinejoin="round" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" strokeLinecap="round" />
               </svg>
@@ -229,16 +228,11 @@ export function TargetsGrid({ rows, brands = [], canEdit, columns, groupLabel = 
               Clear edits
             </button>
             <span className="mx-1 h-6 w-px bg-[#E2E8F0]" aria-hidden="true" />
-            {dirty > 0 ? (
-              <span className="inline-flex items-center gap-1.5 text-sm text-amber-700">
-                <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />
-                Unsaved changes ({dirty} {dirty === 1 ? "cell" : "cells"})
-              </span>
-            ) : (
-              <span className="text-sm text-slate-400">All changes saved</span>
-            )}
-            <button type="submit" style={{ backgroundColor: GREEN }}
-              className="inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[#61A644]/40 focus-visible:outline-none">
+            <span role="status" className={dirty > 0 ? "text-sm font-semibold text-amber-800" : "text-sm text-slate-600"}>
+              {dirty > 0 ? `${dirty} unsaved ${dirty === 1 ? "change" : "changes"}` : "All changes saved"}
+            </span>
+            <button type="submit"
+              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover">
               Save {noun}
             </button>
           </div>

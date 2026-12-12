@@ -13,9 +13,9 @@ export default async function NewCallPage() {
     .from(s.customers)
     .orderBy(asc(s.customers.customerName));
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-2xl space-y-5">
       <PageTitle title="Log a call" eyebrow="Effective Calls" subtitle={<Link href="/calls" className="text-brand hover:underline">← Back to Effective Calls</Link>} />
-      <Card className="p-6"><CallForm customers={customers} action={logCall} /></Card>
+      <Card className="p-5 sm:p-7"><CallForm customers={customers} action={logCall} /></Card>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -36,108 +36,125 @@ export function Icon({ name, className = "size-[18px]" }: { name: IconName; clas
   );
 }
 
-/**
- * The sidebar body: brand, optional primary action, grouped links, and the user card (passed in from the server).
- * Desktop: fixed dark column. Phone: a top bar whose menu button slides the same sidebar in.
- */
+export function Brand({ href = "/" }: { href?: string }) {
+  return (
+    <Link href={href} className="inline-flex min-w-0 items-center gap-3 rounded-lg">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#bba6ff] text-[#292044]">
+        <Icon name="revenue" className="size-6" />
+      </span>
+      <span className="text-base font-bold tracking-tight text-white">B2B Sales Tracker</span>
+    </Link>
+  );
+}
+
 export function Sidebar({ sections, action, footer }: {
   sections: NavSection[]; action?: { href: string; label: string }; footer: ReactNode;
 }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]); // close the phone menu after navigating
+  const drawer = useRef<HTMLDialogElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
-  // the link whose href is the longest prefix of the current path wins (/calls/new → Effective Calls)
-  const all = sections.flatMap((s) => s.links);
-  const active = all
-    .filter((l) => pathname === l.href || pathname.startsWith(l.href + "/"))
+  const closeDrawer = () => drawer.current?.close();
+  const openDrawer = () => {
+    drawer.current?.showModal();
+    closeButton.current?.focus();
+  };
+
+  useEffect(() => {
+    drawer.current?.close();
+  }, [pathname]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const onResize = () => {
+      if (desktop.matches) drawer.current?.close();
+    };
+    desktop.addEventListener("change", onResize);
+    return () => desktop.removeEventListener("change", onResize);
+  }, []);
+
+  const active = sections.flatMap((section) => section.links)
+    .filter(({ href }) => pathname === href || (
+      href !== "/admin" && href !== "/me" && pathname.startsWith(href + "/")
+    ))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const activeHref = active ?? (pathname.startsWith("/admin/reps/") ? "/admin/team" : undefined);
 
-  const brand = (
-    <Link href="/" className="flex items-center gap-3">
-      <span className="flex size-9 items-center justify-center rounded-lg bg-teal-500 text-slate-950 shadow-sm">
-        <Icon name="revenue" className="size-5" />
-      </span>
-      <span className="leading-tight">
-        <span className="block text-sm font-semibold text-white">B2B Sales Tracker</span>
-        <span className="block text-xs text-slate-400">Revenue · TLB · Billing · Calls</span>
-      </span>
-    </Link>
+  const navigation = (mobile: boolean) => (
+    <>
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-5">
+        <Brand />
+        {mobile && (
+          <button type="button" ref={closeButton} onClick={closeDrawer} aria-label="Close navigation" className="rounded-lg p-2 text-[#e1d9f0] hover:bg-white/10">
+            <Icon name="close" />
+          </button>
+        )}
+      </div>
+
+      {action && (
+        <div className="px-4 pt-4">
+          <Link href={action.href} onClick={mobile ? closeDrawer : undefined}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#c4b1ff] px-4 text-sm font-bold text-[#241936] hover:bg-[#d7c8ff]">
+            <Icon name="plus" className="size-4" />
+            {action.label}
+          </Link>
+        </div>
+      )}
+
+      <nav aria-label="Main navigation" className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4">
+        {sections.map((section, index) => (
+          <div key={section.title ?? index}>
+            {section.title && <p className="mb-1 px-3 text-[11px] font-bold tracking-[0.11em] text-[#c7badb] uppercase">{section.title}</p>}
+            <ul className="space-y-0.5">
+              {section.links.map((link) => {
+                const selected = link.href === activeHref;
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      onClick={mobile ? closeDrawer : undefined}
+                      aria-current={selected ? (link.href === pathname ? "page" : "location") : undefined}
+                      className={`group flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${selected
+                        ? "bg-[#b79cf8]/20 font-semibold text-white"
+                        : "text-[#e4dbf0] hover:bg-white/10 hover:text-white"}`}
+                    >
+                      <Icon name={link.icon} className={`size-[18px] shrink-0 ${selected ? "text-[#d8c5ff]" : "text-[#baaccd] group-hover:text-white"}`} />
+                      <span className="flex-1">{link.label}</span>
+                      {selected && <span className="size-1.5 rounded-full bg-[#cdb7ff]" aria-hidden="true" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t border-white/10 p-3">{footer}</div>
+    </>
   );
 
   return (
     <>
-      {/* phone top bar */}
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-slate-900 px-4 py-3 md:hidden">
-        {brand}
-        <button
-          type="button" onClick={() => setOpen(true)} aria-label="Open menu"
-          className="rounded-md p-2 text-slate-300 hover:bg-white/10 hover:text-white"
-        >
+      <div className="workspace-sidebar sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3 lg:hidden">
+        <Brand />
+        <button type="button" ref={menuButton} onClick={openDrawer} aria-label="Open navigation" aria-controls="mobile-navigation" aria-haspopup="dialog"
+          className="flex size-11 items-center justify-center rounded-xl border border-white/20 text-white hover:bg-white/10">
           <Icon name="menu" />
         </button>
       </div>
-      {open && <div className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" onClick={() => setOpen(false)} />}
 
-      <aside
-        className={[
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-900 text-slate-300 transition-transform duration-200",
-          "md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:translate-x-0",
-          open ? "translate-x-0" : "-translate-x-full",
-        ].join(" ")}
-      >
-        <div className="flex items-center justify-between px-5 pt-5 pb-4">
-          {brand}
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white md:hidden">
-            <Icon name="close" />
-          </button>
-        </div>
-
-        {action && (
-          <div className="px-4 pb-2">
-            <Link
-              href={action.href}
-              className="flex items-center justify-center gap-2 rounded-lg bg-teal-500 px-3 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition-colors hover:bg-teal-400"
-            >
-              <Icon name="plus" className="size-4" />
-              {action.label}
-            </Link>
-          </div>
-        )}
-
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
-          {sections.map((s, i) => (
-            <div key={s.title ?? i}>
-              {s.title && <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">{s.title}</p>}
-              <ul className="space-y-0.5">
-                {s.links.map((l) => {
-                  const isActive = l.href === active;
-                  return (
-                    <li key={l.href}>
-                      <Link
-                        href={l.href}
-                        aria-current={isActive ? "page" : undefined}
-                        className={[
-                          "group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                          isActive ? "bg-white/10 font-medium text-white" : "text-slate-300 hover:bg-white/5 hover:text-white",
-                        ].join(" ")}
-                      >
-                        {isActive && <span className="absolute inset-y-1.5 left-0 w-1 rounded-r bg-teal-400" />}
-                        <span className={isActive ? "text-teal-300" : "text-slate-500 group-hover:text-slate-300"}>
-                          <Icon name={l.icon} />
-                        </span>
-                        {l.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        <div className="border-t border-white/10 p-3">{footer}</div>
+      <aside className="workspace-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 flex-col lg:flex xl:w-64">
+        {navigation(false)}
       </aside>
+
+      <dialog ref={drawer} id="mobile-navigation" aria-label="Navigation"
+        className="workspace-sidebar fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(19rem,90vw)] max-w-none border-0 p-0 backdrop:bg-[#19122c]/60 open:flex open:flex-col"
+        onClose={() => menuButton.current?.focus()}
+        onClick={(event) => { if (event.target === event.currentTarget) closeDrawer(); }}>
+        {navigation(true)}
+      </dialog>
     </>
   );
 }

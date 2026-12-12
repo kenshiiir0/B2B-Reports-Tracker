@@ -11,9 +11,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <ConfirmProvider>
-          <div className="md:flex">
+          <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-brand">Skip to content</a>
+          <div className="min-h-dvh lg:flex">
             <Nav />
-            <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 md:px-8">{children}</main>
+            <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[100rem] flex-1 px-4 py-6 outline-none sm:px-7 sm:py-8 xl:px-10">{children}</main>
           </div>
         </ConfirmProvider>
         <LiveRefresh />

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { nowInManila } from "@/lib/period";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -19,19 +20,22 @@ export function MonthPicker({ value }: { value: string }) {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   const [year, month] = value.split("-").map(Number);
   const [viewYear, setViewYear] = useState(year);
-  const now = new Date();
-  const thisY = now.getFullYear();
-  const thisM = now.getMonth() + 1;
+  const { year: thisY, month: thisM } = nowInManila();
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !box.current?.contains(document.activeElement)) return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -51,16 +55,17 @@ export function MonthPicker({ value }: { value: string }) {
 
   const prev = shift(year, month, -1);
   const next = shift(year, month, 1);
-  const arrow = "flex h-9 w-8 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40";
+  const arrow = "flex h-10 w-9 items-center justify-center rounded-lg text-lg text-slate-600 hover:bg-brand-soft focus-visible:outline-offset-[-2px] disabled:opacity-40";
 
   return (
     <div ref={box} className="relative">
-      <div className={`flex items-center overflow-hidden rounded-md border border-slate-300 bg-white text-sm ${pending ? "opacity-60" : ""}`}>
+      <div className={`flex items-center rounded-lg border border-line bg-white text-sm ${pending ? "opacity-60" : ""}`}>
         <button type="button" className={arrow} onClick={() => go(prev.y, prev.m)} aria-label="Previous month" title={`${LONG[prev.m - 1]} ${prev.y}`}>‹</button>
         <button
           type="button"
+          ref={trigger}
           onClick={() => { setViewYear(year); setOpen((o) => !o); }}
-          className="flex h-9 min-w-36 items-center justify-center gap-2 border-x border-slate-200 px-3 font-medium text-slate-800 hover:bg-slate-50"
+          className="flex h-10 min-w-36 items-center justify-center gap-2 border-x border-line px-3 font-semibold text-ink hover:bg-brand-soft"
           aria-haspopup="dialog"
           aria-expanded={open}
         >
@@ -73,7 +78,7 @@ export function MonthPicker({ value }: { value: string }) {
       </div>
 
       {open && (
-        <div role="dialog" className="absolute right-0 z-30 mt-2 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+        <div role="dialog" aria-label="Choose reporting month" className="fixed inset-x-4 top-32 z-40 mt-2 rounded-xl border border-line bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:w-60">
           <div className="mb-2 flex items-center justify-between">
             <button type="button" onClick={() => setViewYear((y) => y - 1)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Previous year">‹</button>
             <span className="text-sm font-semibold text-slate-800">{viewYear}</span>
@@ -88,7 +93,8 @@ export function MonthPicker({ value }: { value: string }) {
                 <button
                   key={label}
                   type="button"
-                  onClick={() => go(viewYear, m)}
+                  onClick={() => { go(viewYear, m); trigger.current?.focus(); }}
+                  aria-pressed={selected}
                   className={[
                     "rounded-md py-2 text-sm transition-colors",
                     selected ? "bg-brand font-semibold text-white" : "text-slate-700 hover:bg-slate-100",

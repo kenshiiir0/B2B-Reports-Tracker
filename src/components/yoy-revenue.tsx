@@ -5,10 +5,9 @@ import type { Yoy, YoyMonth } from "@/lib/yoy";
 
 /*
  * This year vs last year, whole B2B team: grouped columns (one pair per month) + the same numbers as a table.
- * Colors checked with the dataviz validator (light surface): last year blue #257de0, this year teal #0d9488.
  */
-const PREV = "#257de0";
-const CUR = "#0d9488";
+const PREV = "#8174a1";
+const CUR = "#5839ce";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const PLOT_H = 200;
 
@@ -54,13 +53,13 @@ export function YoyRevenue({ data, selectedMonth }: { data: Yoy; selectedMonth?:
   const ytdLabel = `Jan–${MON[ytd.throughMonth - 1]}${ytd.upToDay ? ` ${ytd.upToDay}` : ""}`;
 
   return (
-    <div className="space-y-5 px-5 py-5">
+    <div className="space-y-6 px-4 py-5 sm:px-6">
       {/* headline: year to date, same period */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-slate-500">{ytdLabel}, same days in both years</p>
           <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums">{peso(ytd.cur)}</span>
+            <span className="text-3xl font-bold tracking-tight text-ink tabular-nums">{peso(ytd.cur)}</span>
             <span className="text-sm text-slate-500">vs {peso(ytd.prev)} in {year - 1}</span>
             <Change cur={ytd.cur} prev={ytd.prev} />
           </p>
@@ -91,7 +90,7 @@ export function YoyRevenue({ data, selectedMonth }: { data: Yoy; selectedMonth?:
               {months.map((m, k) => (
                 <div
                   key={m.month}
-                  className={`relative flex flex-1 items-end justify-center gap-0.5 rounded-t-md ${hover === k ? "bg-slate-100/70" : selectedMonth === m.month ? "bg-teal-50/60" : ""}`}
+                  className={`relative flex flex-1 items-end justify-center gap-0.5 rounded-t-md ${hover === k ? "bg-slate-100/70" : selectedMonth === m.month ? "bg-brand-soft/70" : ""}`}
                   onMouseEnter={() => setHover(k)}
                   onMouseLeave={() => setHover(null)}
                   onFocus={() => setHover(k)}
@@ -116,14 +115,16 @@ export function YoyRevenue({ data, selectedMonth }: { data: Yoy; selectedMonth?:
         </div>
         <div className="ml-14 flex" aria-hidden="true">
           {months.map((m) => (
-            <span key={m.month} className={`flex-1 pt-1.5 text-center text-xs ${selectedMonth === m.month ? "font-semibold text-slate-900" : "text-slate-500"}`}>{MON[m.month - 1]}</span>
+            <span key={m.month} className={`flex-1 pt-1.5 text-center text-[10px] sm:text-xs ${selectedMonth === m.month ? "font-semibold text-slate-900" : "text-slate-500"}`}>{MON[m.month - 1]}</span>
           ))}
         </div>
       </figure>
 
       {/* the same numbers as a table */}
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
-        <table className="w-full text-sm">
+      <details className="rounded-xl border border-line">
+        <summary className="rounded-xl px-4 py-3 text-sm font-semibold text-brand-hover hover:bg-brand-soft">View monthly figures</summary>
+        <div className="report-scroll" role="region" aria-label="Monthly revenue figures" tabIndex={0}>
+        <table className="w-full min-w-[36rem] text-sm">
           <thead>
             <tr className="h-9 bg-slate-50 text-xs font-medium text-slate-500">
               <th className="px-3 text-left font-medium">Month</th>
@@ -154,7 +155,8 @@ export function YoyRevenue({ data, selectedMonth }: { data: Yoy; selectedMonth?:
             </tr>
           </tbody>
         </table>
-      </div>
+        </div>
+      </details>
     </div>
   );
 }

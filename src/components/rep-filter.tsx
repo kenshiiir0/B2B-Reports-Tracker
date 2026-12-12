@@ -11,11 +11,13 @@ export function RepFilter({ reps, value, extra = [], allLabel = "All reps", noAl
   return (
     <Select
       value={value}
+      aria-label="Filter by sales rep"
       className="w-48"
       onChange={(e) => {
         const q = new URLSearchParams(params);
         if (e.target.value) q.set("rep", e.target.value);
         else q.delete("rep");
+        q.delete("p");
         router.push(`${pathname}?${q}`);
       }}
     >

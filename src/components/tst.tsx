@@ -3,6 +3,7 @@ import Link from "next/link";
 import { num, percent } from "@/lib/format";
 import type { RepMetrics, Weekly } from "@/lib/metrics";
 import { WEEKS } from "@/lib/period";
+import { Card, ReportScroll } from "./ui";
 
 /**
  * The B2B SALES TRACKER "<MON>_TST" blocks on screen: same block titles, column names, row labels
@@ -24,8 +25,8 @@ function Th({ children, first }: { children: ReactNode; first?: boolean }) {
   return (
     <th
       className={[
-        "border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-[11px] font-semibold tracking-wide whitespace-pre-line text-slate-500 uppercase",
-        first ? "sticky left-0 z-10 min-w-44 text-left" : "min-w-20 text-right",
+        "border-b border-line bg-[#f7f6fb] px-3 py-3 text-xs font-semibold whitespace-pre-line text-slate-700 sm:px-4",
+        first ? "sticky left-0 z-10 min-w-32 text-left sm:min-w-44" : "min-w-20 text-right",
       ].join(" ")}
     >
       {children}
@@ -37,8 +38,8 @@ function Td({ children, strong, first, total }: { children?: ReactNode; strong?:
   return (
     <td
       className={[
-        "px-4 py-3 text-sm whitespace-nowrap",
-        total ? "border-t border-[#E2E8F0] bg-[#F8FAFC] font-bold text-[#0F172A]" : "border-b border-slate-100",
+        "px-3 py-3 text-sm whitespace-nowrap sm:px-4",
+        total ? "border-t border-line bg-[#f4f1fc] font-bold text-ink" : "border-b border-slate-100",
         first ? `sticky left-0 z-10 text-left font-semibold ${total ? "" : "bg-white text-slate-900"}` : "text-right tabular-nums",
         strong && !total ? "font-semibold text-slate-900" : "",
         !first && !strong && !total ? "text-slate-700" : "",
@@ -56,7 +57,7 @@ function PctCell({ actual, target }: { actual: number; target: number }) {
   return (
     <span className="inline-flex items-center justify-end gap-2">
       <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-slate-100 sm:block" aria-hidden="true">
-        <span className={`block h-full rounded-full ${done ? "bg-[#61A644]" : "bg-[#1EA0DA]"}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+        <span className={`block h-full rounded-full ${done ? "bg-green-600" : "bg-brand"}`} style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
       </span>
       <span className={`inline-flex min-w-[4.5rem] justify-end rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${done ? "bg-[#ECFDF5] text-green-800" : "bg-slate-100 text-slate-700"}`}>
         {pct2(actual, target)}
@@ -68,21 +69,22 @@ function PctCell({ actual, target }: { actual: number; target: number }) {
 function NameCell({ row, total }: { row: { name: string; href?: string }; total?: boolean }) {
   if (total) return <>Grand Total</>;
   return row.href
-    ? <Link href={row.href} className="text-slate-900 hover:text-[#1EA0DA] hover:underline">{sheetLabel(row.name)}</Link>
+    ? <Link href={row.href} className="text-slate-900 hover:text-brand hover:underline">{sheetLabel(row.name)}</Link>
     : <>{sheetLabel(row.name)}</>;
 }
 
 function Block({ title, accent, note, children }: { title: string; accent: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-sm" style={{ borderTop: `3px solid ${accent}` }}>
-      <div className="border-b border-[#E2E8F0] px-5 py-3.5 text-sm font-bold tracking-wide text-slate-900">
+    <Card>
+      <h3 className="flex items-center gap-2.5 border-b border-line px-5 py-4 text-base font-bold tracking-tight text-ink">
+        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} aria-hidden="true" />
         {title}
-      </div>
-      <div className="overflow-x-auto">
+      </h3>
+      <ReportScroll label={`${title} weekly figures`}>
         <table className="w-full border-collapse">{children}</table>
-      </div>
-      {note && <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{note}</p>}
-    </section>
+      </ReportScroll>
+      {note && <p className="border-t border-line px-5 py-3 text-xs text-slate-600">{note}</p>}
+    </Card>
   );
 }
 
@@ -90,7 +92,7 @@ function Block({ title, accent, note, children }: { title: string; accent: strin
 export function RevenueTst({ rows, total }: { rows: TstRow[]; total: RepMetrics }) {
   const all = [...rows.map((r) => ({ ...r, isTotal: false })), { id: 0, name: "Grand Total", m: total, isTotal: true, href: undefined }];
   return (
-    <Block title="REVENUE" accent={ACCENT.revenue}>
+    <Block title="Revenue" accent={ACCENT.revenue}>
       <thead>
         <tr>
           <Th first>SALES PERSON</Th>

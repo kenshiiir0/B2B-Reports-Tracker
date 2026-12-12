@@ -2,7 +2,7 @@ import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { addAlias, deleteAlias, setUserActive } from "@/app/actions";
 import { ConfirmForm } from "@/components/confirm";
-import { Badge, Button, Card, CardHeader, Input, PageTitle, Select } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Input, PageTitle, ReportScroll, Select } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
 import { ROLE_LABEL, ROLE_TONE } from "@/lib/access";
@@ -35,7 +35,8 @@ export default async function SettingsPage() {
               Seen in recent syncs but not mapped: {unmapped.map((n) => <b key={n} className="mr-2">“{n}”</b>)}
             </p>
           )}
-          <table className="data mb-4">
+          <ReportScroll label="Zoho rep aliases" className="mb-4">
+          <table className="data">
             <thead><tr><th>Zoho Sales Person</th><th>Rep</th><th /></tr></thead>
             <tbody>
               {aliases.map(({ a, rep }) => (
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
               ))}
             </tbody>
           </table>
+          </ReportScroll>
           <ConfirmForm action={addAlias} showChanges className="flex flex-wrap items-end gap-2" title="Add this alias?"
             message="Invoices with this Zoho Sales Person will count for the rep you picked, including ones already synced." confirmLabel="Yes, add" success="Alias added.">
             <Input name="zohoName" aria-label="Zoho Sales Person" placeholder="e.g. B2B | NEW REP" className="w-72" required />
@@ -66,6 +68,7 @@ export default async function SettingsPage() {
 
       <Card>
         <CardHeader title="Users" description="Deactivated users can't sign in." action={me.role === "superadmin" ? <Link href="/admin/accounts" className="text-sm font-medium text-teal-700 hover:underline">Manage Accounts →</Link> : undefined} />
+        <ReportScroll label="User accounts">
         <table className="data">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th /></tr></thead>
           <tbody>
@@ -90,11 +93,12 @@ export default async function SettingsPage() {
             ))}
           </tbody>
         </table>
+        </ReportScroll>
       </Card>
 
       <Card>
         <CardHeader title="Sync history" />
-        <div className="overflow-x-auto">
+        <ReportScroll label="Zoho sync history">
           <table className="data">
             <thead><tr><th>When</th><th>By</th><th>Mode</th><th>Range</th><th className="num">Fetched</th><th className="num">Upserted</th><th className="num">Skipped</th><th>Status</th></tr></thead>
             <tbody>
@@ -111,7 +115,7 @@ export default async function SettingsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ReportScroll>
       </Card>
     </div>
   );

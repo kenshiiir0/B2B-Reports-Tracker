@@ -4,7 +4,7 @@ import { peso } from "@/lib/format";
 import { monthRange } from "@/lib/period";
 import { cached } from "@/lib/cache";
 import { Pager, PAGE_SIZE } from "./pager";
-import { Badge, Card, CardHeader } from "./ui";
+import { Badge, Card, CardHeader, ReportScroll } from "./ui";
 
 const statusTone = (st: string) =>
   st === "paid" ? "green" : st === "overdue" ? "red" : st === "partially_paid" ? "amber" : "slate";
@@ -49,7 +49,7 @@ export async function InvoiceList({ year, month, userId, title = "Invoices", pag
     <Card>
       <CardHeader
         title={title}
-        description={`${summary.n} invoice(s) · ${peso(Number(summary.value))} billed. Click a row to see its line items.`}
+        description={`${summary.n} invoices · ${peso(Number(summary.value))} billed. Expand an invoice to see its line items.`}
       />
       <div className="divide-y divide-slate-100 text-sm">
         {rows.length === 0 && <p className="px-5 py-6 text-slate-500">No invoices for this period.</p>}
@@ -58,15 +58,22 @@ export async function InvoiceList({ year, month, userId, title = "Invoices", pag
           const lineTotal = lines.reduce((a, l) => a + Number(l.itemTotal), 0);
           return (
             <details key={inv.invoiceId} className="group">
-              <summary className="grid cursor-pointer grid-cols-[100px_130px_1fr_90px_110px_120px] items-center gap-3 px-5 py-2.5 hover:bg-slate-50">
-                <span className="tabular-nums text-slate-500">{inv.invoiceDate} <span className="text-xs">{inv.weekBucket}</span></span>
-                <span className="font-medium">{inv.invoiceNumber}</span>
-                <span className="truncate">{inv.customerName}</span>
-                <span className="text-slate-500">{rep ?? <Badge tone="amber">unmapped</Badge>}</span>
-                <span><Badge tone={statusTone(inv.status)}>{inv.status}</Badge></span>
-                <span className="text-right tabular-nums">{peso(lineTotal)}</span>
+              <summary className="grid list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-4 py-3 hover:bg-brand-soft/60 focus-visible:outline-offset-[-3px] sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6">
+                <span className="row-span-2 min-w-0">
+                  <span className="block font-semibold break-words text-ink">{inv.customerName}</span>
+                  <span className="mt-0.5 block text-xs leading-5 break-words text-slate-600">{inv.invoiceNumber} · {inv.invoiceDate} · {inv.weekBucket}{rep ? ` · ${rep}` : ""}</span>
+                </span>
+                <span className="flex flex-wrap justify-end gap-1 sm:row-span-2">
+                  {!rep && <Badge tone="amber">unmapped</Badge>}
+                  <Badge tone={statusTone(inv.status)}>{inv.status}</Badge>
+                </span>
+                <span className="flex items-center justify-end gap-2 font-semibold whitespace-nowrap text-ink tabular-nums sm:row-span-2 sm:min-w-28">
+                  {peso(lineTotal)}
+                  <span aria-hidden="true" className="text-brand transition group-open:rotate-180">⌄</span>
+                </span>
               </summary>
-              <div className="bg-slate-50 px-5 pb-3">
+              <div className="border-t border-line bg-canvas px-4 py-4 sm:px-6">
+                <ReportScroll label={`Line items for ${inv.invoiceNumber}`} className="rounded-lg border border-line bg-white">
                 <table className="data">
                   <thead><tr><th>Item</th><th>Brand</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Total</th></tr></thead>
                   <tbody>
@@ -79,7 +86,8 @@ export async function InvoiceList({ year, month, userId, title = "Invoices", pag
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-2 text-xs text-slate-500">
+                </ReportScroll>
+                <p className="mt-2 text-xs break-words text-slate-600">
                   Zoho subtotal {peso(Number(inv.subtotal))} · total incl. VAT {peso(Number(inv.total))} · balance {peso(Number(inv.balance))}
                   {inv.salespersonRaw && <> · Zoho sales person “{inv.salespersonRaw}”</>}
                 </p>

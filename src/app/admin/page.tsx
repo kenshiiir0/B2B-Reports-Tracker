@@ -15,7 +15,6 @@ import { lastSuccessfulSync } from "@/lib/sync";
 import { cached } from "@/lib/cache";
 import { zohoConfigured } from "@/lib/zoho";
 
-const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const cachedLastSync = cached("last-sync-v1", lastSuccessfulSync);
 
 export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ ym?: string }> }) {
@@ -37,12 +36,12 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Overview"
-        eyebrow="Admin"
+        title="Sales overview"
+        eyebrow="Team performance"
         period={{ year, month }}
-        subtitle="The whole B2B team this month: each tile opens that tracker."
         action={
-        <div className="flex items-start gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          <MonthPicker value={ym} />
           {user.access.has("zoho.sync") && zohoConfigured() && (
             <SyncButton
               lastSynced={last ? dateTime(last.syncedAt) : null}
@@ -53,14 +52,13 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           {/* plain link: the route returns the file as a download */}
           {user.access.has("export.tst") && <a
             href={`/api/export/tst?ym=${ymString(year, month)}`}
-            className="inline-flex items-center gap-2 rounded-md bg-brand px-3.5 py-2 text-sm font-medium text-brand-foreground hover:bg-teal-800"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
           >
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             Export to Excel
           </a>}
-          <MonthPicker value={ymString(year, month)} />
         </div>
       } />
 
@@ -71,28 +69,29 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <StatTile label="Effective Calls" icon="calls" actual={total.calls.total} target={total.target.calls} fmt={num} pace={pace} href={user.access.has("team.calls") ? `/team/calls?ym=${ym}` : undefined} />
       </StatGrid>
 
-      <Card>
+      <nav aria-label="Reports on this page" className="flex flex-wrap items-center gap-2">
+        <a href="#revenue-trend" className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-brand-hover hover:bg-brand-soft">Revenue trend</a>
+        {ranking && <a href="#company-ranking" className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-brand-hover hover:bg-brand-soft">Company ranking</a>}
+        <a href="#weekly-performance" className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-brand-hover hover:bg-brand-soft">Weekly performance</a>
+      </nav>
+
+      <Card id="revenue-trend">
         <CardHeader
-          title={`Revenue: ${year} vs ${year - 1}`}
-          description="What the whole B2B team achieved each month (every B2B invoice, net of VAT), against the same month last year. The running month compares the same days."
+          title="Revenue trend"
+          description={`Monthly B2B revenue, net of VAT, for ${year} and ${year - 1}. The current month compares the same days.`}
         />
         <YoyRevenue data={yoy} selectedMonth={month} />
       </Card>
 
       {ranking && <CompanyRanking r={ranking} />}
 
-
-      <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
-        <div>
-          <p className="text-xs font-semibold tracking-wider text-teal-700 uppercase">Same layout as the sheet</p>
-          <h2 className="text-xl font-bold text-slate-900">{MON[month - 1]}_TST</h2>
-        </div>
-        <p className="text-sm text-slate-500">Open Team in the sidebar to see one employee.</p>
-      </div>
-      <RevenueTst rows={rows} total={total} />
-      <CountTst title="TLB" tone="tlb" rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb} />
-      <CountTst title="BILLING EFFICIENCY" tone="billing" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.billing} target={(m) => m.target.billing} />
-      <CountTst title="EFFECTIVE CALLS" tone="calls" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.calls} target={(m) => m.target.calls} />
+      <section id="weekly-performance" aria-labelledby="weekly-title" className="space-y-4">
+        <h2 id="weekly-title" className="text-xl font-bold tracking-tight text-ink">Weekly performance</h2>
+        <RevenueTst rows={rows} total={total} />
+        <CountTst title="TLB" tone="tlb" rows={rows} total={total} pick={(m) => m.tlb} target={(m) => m.target.tlb} />
+        <CountTst title="Billing efficiency" tone="billing" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.billing} target={(m) => m.target.billing} />
+        <CountTst title="Effective calls" tone="calls" rows={rows} total={total} daysLeft={daysLeft} pick={(m) => m.calls} target={(m) => m.target.calls} />
+      </section>
     </div>
   );
 }

@@ -148,7 +148,7 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
         }}
         disabled={busy}
         title={`Syncs last month and this month from Zoho Books. Auto-sync runs at ${AUTO_SYNC_LABEL} (Manila). B2B invoices in full; other departments only as date, channel and amount, for the company ranking. Void/Draft excluded.`}
-        className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+        className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-soft disabled:opacity-60"
       >
         <svg viewBox="0 0 24 24" className={`size-4 ${busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" strokeLinecap="round" strokeLinejoin="round" />
@@ -165,7 +165,7 @@ export function SyncButton({ lastSynced, lastSyncedAt, autoEnabled }: {
 function SyncPanel({ status, onClose }: { status: Status; onClose: () => void }) {
   const tone = status.state === "error" ? "border-red-200" : status.state === "done" ? "border-green-200" : "border-slate-200";
   return (
-    <div role="status" aria-live="polite" className={`fixed right-4 bottom-4 z-50 w-80 rounded-xl border ${tone} bg-white p-4 text-left shadow-xl`}>
+    <div role="status" aria-live="polite" className={`fixed right-4 bottom-4 z-50 w-[min(20rem,calc(100vw-2rem))] rounded-xl border ${tone} bg-white p-4 text-left shadow-xl`}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-slate-900">
           {status.state === "running" && (status.history ? "Loading history from Zoho Books" : status.auto ? "Scheduled sync with Zoho Books" : "Syncing with Zoho Books")}

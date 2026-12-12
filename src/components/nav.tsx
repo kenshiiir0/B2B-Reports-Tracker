@@ -12,8 +12,10 @@ const TEAM_TRACKERS: Item[] = [
   { key: "team.tlb", href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
   { key: "team.billing", href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
   { key: "team.calls", href: "/team/calls", label: "Effective Calls", icon: "calls" },
+];
+const TEAM_RECORDS: Item[] = [
   { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
-  { key: "admin.calls", href: "/admin/calls", label: "Call Feed", icon: "feed" },
+  { key: "admin.calls", href: "/admin/calls", label: "Call feed", icon: "feed" },
 ];
 const MY_TRACKERS: Item[] = [
   { key: "me.values", href: "/me/values", label: "Revenue", icon: "revenue" },
@@ -37,6 +39,7 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
       ...MY_TRACKERS,
     ]) },
     { title: "Team trackers", links: pick(TEAM_TRACKERS) },
+    { title: "Team records", links: pick(TEAM_RECORDS) },
     { title: "Setup", links: [
       ...pick([
         { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
@@ -60,14 +63,14 @@ export async function Nav() {
   const footer = (
     <div className="flex items-center gap-1">
       <Link href="/account" title="My profile" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/10">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">{initials}</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#473562] text-sm font-bold text-[#f0e5ff]">{initials}</span>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-sm font-medium text-white">{shortName}</p>
-          <p className="truncate text-xs text-slate-400">{ROLE_LABEL[role]} · My profile</p>
+          <p className="truncate text-xs text-[#d2c5e3]">{ROLE_LABEL[role]} · My profile</p>
         </div>
       </Link>
       <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
-        <button title="Sign out" aria-label="Sign out" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
+        <button title="Sign out" aria-label="Sign out" className="rounded-lg p-2 text-[#d2c5e3] hover:bg-white/10 hover:text-white">
           <Icon name="logout" />
         </button>
       </form>
@@ -77,6 +80,7 @@ export async function Nav() {
   return (
     <Sidebar
       sections={sectionsFor(access, role === "superadmin")}
+      action={access.has("me.calls") ? { href: "/calls/new", label: "Log a call" } : undefined}
       footer={footer}
     />
   );
