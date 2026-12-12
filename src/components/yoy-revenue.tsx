@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { peso } from "@/lib/format";
+import { ReportScroll } from "./ui";
 import type { Yoy, YoyMonth } from "@/lib/yoy";
 
 /*
@@ -120,11 +121,9 @@ export function YoyRevenue({ data, selectedMonth }: { data: Yoy; selectedMonth?:
         </div>
       </figure>
 
-      {/* the same numbers as a table */}
-      <details className="rounded-xl border border-line">
-        <summary className="rounded-xl px-4 py-3 text-sm font-semibold text-brand-hover hover:bg-brand-soft">View monthly figures</summary>
-        <div className="report-scroll" role="region" aria-label="Monthly revenue figures" tabIndex={0}>
+      <ReportScroll label="Monthly revenue figures" className="rounded-xl border border-line">
         <table className="w-full min-w-[36rem] text-sm">
+          <caption className="border-b border-line px-4 py-3 text-left text-sm font-semibold text-ink">Monthly figures</caption>
           <thead>
             <tr className="h-9 bg-slate-50 text-xs font-medium text-slate-500">
               <th className="px-3 text-left font-medium">Month</th>
@@ -155,8 +154,7 @@ export function YoyRevenue({ data, selectedMonth }: { data: Yoy; selectedMonth?:
             </tr>
           </tbody>
         </table>
-        </div>
-      </details>
+      </ReportScroll>
     </div>
   );
 }
