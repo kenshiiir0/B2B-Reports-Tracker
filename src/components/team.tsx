@@ -6,7 +6,7 @@ import { monthPace, parsePeriod, workingDaysLeft, ymString } from "@/lib/period"
 import type { PageKey } from "@/lib/access";
 import { requirePage } from "@/lib/rbac";
 import { MonthPicker } from "./month-picker";
-import type { IconName } from "./sidebar-links";
+import type { IconName } from "./navigation-links";
 import { paceStatus, RankBars, StatGrid, StatTile } from "./stat";
 import { PageTitle } from "./ui";
 

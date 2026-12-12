@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Icon, type IconName } from "./sidebar-links";
+import { Icon, type IconName } from "./navigation-links";
 import { percent, pct } from "@/lib/format";
 import { Card, Progress, cx } from "./ui";
 

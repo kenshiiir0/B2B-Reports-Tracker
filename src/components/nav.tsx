@@ -1,19 +1,17 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
-import { Icon, Sidebar, type NavLink, type NavSection } from "@/components/sidebar-links";
+import { Icon, WorkspaceNavigation, type NavLink, type NavSection } from "@/components/navigation-links";
 import { ROLE_LABEL, type PageKey } from "@/lib/access";
 import { getCurrentUser } from "@/lib/rbac";
 
 // Each person only gets links to pages they are allowed to open (lib/access.ts; checked again on every page).
 // Tracker names follow the B2B SALES TRACKER sheet's blocks: REVENUE, TLB, BILLING EFFICIENCY, EFFECTIVE CALLS.
 type Item = NavLink & { key: PageKey | PageKey[] };
-const TEAM_TRACKERS: Item[] = [
+const TEAM_REPORTS: Item[] = [
   { key: "team.values", href: "/team/values", label: "Revenue", icon: "revenue" },
   { key: "team.tlb", href: "/team/tlb", label: "TLB & New Brands", icon: "tlb" },
   { key: "team.billing", href: "/team/billing", label: "Billing Efficiency", icon: "billing" },
   { key: "team.calls", href: "/team/calls", label: "Effective Calls", icon: "calls" },
-];
-const TEAM_RECORDS: Item[] = [
   { key: "admin.invoices", href: "/admin/invoices", label: "Invoices", icon: "invoice" },
   { key: "admin.calls", href: "/admin/calls", label: "Call feed", icon: "feed" },
 ];
@@ -28,21 +26,20 @@ const MY_TRACKERS: Item[] = [
 function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
   const pick = (items: Item[]): NavLink[] =>
     items.filter((i) => [i.key].flat().some((k) => access.has(k))).map(({ href, label, icon }) => ({ href, label, icon }));
-  const bothOverviews = access.has("admin.overview") && access.has("me.overview");
+  const hasTeamOverview = access.has("admin.overview");
   const sections: NavSection[] = [
     { links: pick([
-      { key: "admin.overview", href: "/admin", label: "Overview", icon: "home" },
+      { key: hasTeamOverview ? "admin.overview" : "me.overview", href: hasTeamOverview ? "/admin" : "/me", label: "Overview", icon: "home" },
       { key: "admin.team", href: "/admin/team", label: "Team", icon: "users" },
+      { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
     ]) },
-    { title: "My trackers", links: pick([
-      { key: "me.overview", href: "/me", label: bothOverviews ? "My overview" : "Overview", icon: "home" },
+    { title: "My trackers", links: pick(hasTeamOverview ? [
+      { key: "me.overview", href: "/me", label: "My performance", icon: "revenue" },
       ...MY_TRACKERS,
-    ]) },
-    { title: "Team trackers", links: pick(TEAM_TRACKERS) },
-    { title: "Team records", links: pick(TEAM_RECORDS) },
-    { title: "Setup", links: [
+    ] : MY_TRACKERS) },
+    { title: "Team reports", links: pick(TEAM_REPORTS) },
+    { title: "Admin", links: [
       ...pick([
-        { key: ["targets.view", "targets.edit"], href: "/targets", label: "Targets", icon: "target" },
         { key: "admin.settings", href: "/admin/settings", label: "Settings", icon: "settings" },
       ]),
       ...(superadmin ? [
@@ -60,28 +57,26 @@ export async function Nav() {
   const { role, shortName, access } = user;
   const initials = shortName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
-  const footer = (
-    <div className="flex items-center gap-1">
-      <Link href="/account" title="My profile" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-white/10">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#473562] text-sm font-bold text-[#f0e5ff]">{initials}</span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-medium text-white">{shortName}</p>
-          <p className="truncate text-xs text-[#d2c5e3]">{ROLE_LABEL[role]} · My profile</p>
-        </div>
-      </Link>
-      <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
-        <button title="Sign out" aria-label="Sign out" className="rounded-lg p-2 text-[#d2c5e3] hover:bg-white/10 hover:text-white">
-          <Icon name="logout" />
-        </button>
-      </form>
-    </div>
-  );
-
   return (
-    <Sidebar
+    <WorkspaceNavigation
       sections={sectionsFor(access, role === "superadmin")}
-      action={access.has("me.calls") ? { href: "/calls/new", label: "Log a call" } : undefined}
-      footer={footer}
+      account={
+        <div className="flex min-w-0 items-center gap-1">
+          <Link href="/account" aria-label="My profile" className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-1.5 hover:bg-canvas">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand-soft text-xs font-bold text-brand-hover">{initials}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-ink">{shortName}</span>
+              <span className="block truncate text-xs text-slate-600">{ROLE_LABEL[role]}</span>
+            </span>
+          </Link>
+          <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
+            <button type="submit" title="Sign out" aria-label="Sign out"
+              className="grid size-9 place-items-center rounded-md border border-[#d4cfdf] bg-white text-slate-700 hover:bg-brand-soft hover:text-ink">
+              <Icon name="logout" className="size-4" />
+            </button>
+          </form>
+        </div>
+      }
     />
   );
 }

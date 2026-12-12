@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AuthError, CredentialsSignin } from "next-auth";
 import { signIn } from "@/auth";
 import { PasswordInput } from "@/components/password-input";
-import { Brand } from "@/components/sidebar-links";
+import { Brand } from "@/components/navigation-links";
 import { Button, Input, Label } from "@/components/ui";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; changed?: string }> }) {
@@ -27,7 +27,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto grid min-h-[calc(100dvh-3rem)] w-full max-w-5xl items-center sm:min-h-[calc(100dvh-4rem)]">
       <div className="grid overflow-hidden rounded-3xl border border-line bg-white shadow-[0_20px_70px_-30px_#32245155] md:grid-cols-[1fr_1fr]">
         <div className="sign-in-art flex flex-col justify-between gap-10 overflow-hidden p-6 text-white md:min-h-[36rem] md:p-10">
-          <Brand href="/login" />
+          <Brand href="/login" tone="dark" />
           <div className="hidden md:block">
             <h2 className="max-w-[13ch] text-4xl leading-[1.08] font-bold tracking-tight lg:text-5xl">Sales performance, week by week.</h2>
             <p className="mt-4 max-w-64 text-sm leading-6 text-[#e0d3fa]">Review revenue, track monthly targets, and log customer calls.</p>

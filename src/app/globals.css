@@ -43,13 +43,17 @@
     scrollbar-color: #b7aeca transparent;
   }
 
-  .workspace-sidebar {
-    @apply bg-shell text-white;
-    background-image: linear-gradient(155deg, #2c2147, #1d172e 50%);
+  .workspace-navigation {
+    scrollbar-width: thin;
+    scrollbar-color: #c9c5d5 transparent;
   }
 
-  .workspace-sidebar :focus-visible {
-    outline-color: #d5c9ff;
+  .nav-menu-link {
+    @apply flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-ink hover:bg-canvas;
+  }
+
+  .nav-menu-link[aria-current] {
+    @apply bg-brand-soft font-semibold text-brand-hover;
   }
 
   .sign-in-art {

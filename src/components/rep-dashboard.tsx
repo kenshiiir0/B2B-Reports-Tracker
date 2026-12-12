@@ -8,7 +8,7 @@ import { InvoiceList } from "./invoice-list";
 import { MonthPicker } from "./month-picker";
 import { CardSkeleton } from "./skeleton";
 import { ActivityTable, KpiCards, NewBrandsTable, ValuesTable } from "./tracker";
-import type { IconName } from "./sidebar-links";
+import type { IconName } from "./navigation-links";
 import { StatGrid, StatTile } from "./stat";
 import { PageTitle } from "./ui";
 
