@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { CallList } from "@/components/call-list";
+import { CalledTodayTile, isCurrentMonth } from "@/components/called-today";
 import { MonthPicker } from "@/components/month-picker";
 import { parsePage } from "@/components/pager";
 import { RepFilterLoader } from "@/components/rep-filter-loader";
+import { StatGrid } from "@/components/stat";
 import { CardSkeleton } from "@/components/skeleton";
 import { PageTitle } from "@/components/ui";
 import { parsePeriod, ymString } from "@/lib/period";
@@ -26,6 +28,13 @@ export default async function CallFeed({ searchParams }: { searchParams: Promise
           </div>
         }
       />
+      {isCurrentMonth(year, month) && (
+        <StatGrid>
+          <Suspense fallback={<div className="h-36 animate-pulse rounded-xl bg-slate-200" />}>
+            <CalledTodayTile userId={sp.rep ? Number(sp.rep) : undefined} showReps={!sp.rep} />
+          </Suspense>
+        </StatGrid>
+      )}
       <Suspense key={`${sp.ym}-${sp.rep}-${sp.p}`} fallback={<CardSkeleton rows={10} />}>
         <CallList year={year} month={month} page={parsePage(sp.p)} userId={sp.rep ? Number(sp.rep) : undefined} showRep path="/admin/calls" query={sp} />
       </Suspense>

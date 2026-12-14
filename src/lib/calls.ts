@@ -27,3 +27,26 @@ export const callsPage = cached("calls-page-v1", async (year: number, month: num
   ]);
   return { total: count.n, rows };
 });
+
+/**
+ * Calls on one Manila day (`day` = "YYYY-MM-DD", passed in so the cache rolls over at midnight).
+ * people = distinct customers called (same key as Effective Calls), calls = every call logged;
+ * byRep = the same two counts per rep who called that day, most people first.
+ */
+export const calledOnDay = cached("called-on-day-v1", async (day: string, userId?: number) => {
+  const callKey = sql`coalesce(${s.callLogs.customerId}, lower(trim(${s.callLogs.hospitalName})))`;
+  const parts: SQL[] = [sql`(${s.callLogs.loggedAt} AT TIME ZONE ${TIMEZONE})::date = ${day}`];
+  if (userId) parts.push(eq(s.callLogs.userId, userId));
+  const where = and(...parts);
+  const d = db();
+  const [[all], byRep] = await d.batch([
+    d.select({ people: sql<number>`count(distinct ${callKey})::int`, calls: sql<number>`count(*)::int` }).from(s.callLogs).where(where),
+    d.select({ name: s.users.shortName, people: sql<number>`count(distinct ${callKey})::int`, calls: sql<number>`count(*)::int` })
+      .from(s.callLogs)
+      .innerJoin(s.users, eq(s.callLogs.userId, s.users.id))
+      .where(where)
+      .groupBy(s.users.shortName)
+      .orderBy(desc(sql`count(distinct ${callKey})`)),
+  ]);
+  return { people: all.people, calls: all.calls, byRep };
+});

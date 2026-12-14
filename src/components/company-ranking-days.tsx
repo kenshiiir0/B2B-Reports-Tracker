@@ -77,25 +77,30 @@ export function DayRanking({ days, asOf, channels }: { days: CompanyRanking["day
             </tr>
           </thead>
           <tbody>
-            {rows.map((d) => (
+            {rows.map((d) => {
+              const value = (c: string) => (c === KEEP_CHANNEL ? d.b2b : d.channels[c] ?? 0);
+              const dayTop = Math.max(0, ...cols.map(value));
+              return (
               <tr key={d.date} className="h-11 border-t border-slate-100 hover:bg-slate-50/70">
                 <td className={`${CELL} whitespace-nowrap text-slate-700`}>{dateOnly(d.date)}</td>
                 <td className={`${CELL} whitespace-nowrap text-slate-500`}>{weekdayName(d.date)}</td>
                 {cols.map((c) => {
-                  const v = c === KEEP_CHANNEL ? d.b2b : d.channels[c] ?? 0;
+                  const v = value(c);
+                  const lead = dayTop > 0 && v === dayTop;
                   return (
-                    <td key={c} className={`${CELL} text-right whitespace-nowrap tabular-nums ${c === KEEP_CHANNEL ? "bg-brand-soft/60 font-semibold text-slate-900" : "text-slate-700"}`}>
+                    <td key={c} title={lead ? "Highest that day" : undefined} className={`${CELL} text-right whitespace-nowrap tabular-nums ${lead ? "bg-green-100 font-bold text-green-800" : c === KEEP_CHANNEL ? "bg-brand-soft/60 font-semibold text-slate-900" : "text-slate-700"}`}>
                       {v ? peso(v) : <span className="text-slate-400">—</span>}
                     </td>
                   );
                 })}
                 <td className={`${CELL} text-center whitespace-nowrap`}><RankPill rank={d.rank} of={d.of || undefined} /></td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </ReportScroll>
-      <p className="mt-2 text-xs text-slate-600">Each department&apos;s sales that day (net of VAT). Rank = B2B&apos;s place among the departments that sold that day.</p>
+      <p className="mt-2 text-xs text-slate-600">Each department&apos;s sales that day (net of VAT). Rank = B2B&apos;s place among the departments that sold that day. Green = the highest department that day.</p>
     </section>
   );
 }

@@ -86,15 +86,17 @@ async function RepFullTrackers({ userId, year, month }: { userId: number; year: 
 }
 
 /** Top of each rep tracker page: achieved vs target (on-pace check), balance to do per day, where to be by today. */
-export function RepTrackerSummary({ label, icon, actual, target, money, year, month }: {
+export function RepTrackerSummary({ label, icon, actual, target, money, year, month, extra }: {
   label: string; icon: IconName; actual: number; target: number; money?: boolean; year: number; month: number;
+  /** an extra tile at the end of the row (e.g. People called today) */
+  extra?: ReactNode;
 }) {
   const fmt = money ? peso : num;
   const pace = monthPace(year, month);
   const daysLeft = workingDaysLeft(year, month);
   const btd = Math.max(0, target - actual);
   return (
-    <StatGrid cols={3}>
+    <StatGrid cols={extra ? 4 : 3}>
       <StatTile label={label} icon={icon} actual={actual} target={target} fmt={fmt} pace={pace} accent />
       <StatTile
         label="Balance to do (BTD)" icon="target" value={fmt(btd)}
@@ -104,6 +106,7 @@ export function RepTrackerSummary({ label, icon, actual, target, money, year, mo
         label="Where you should be today" icon="home" value={fmt(Math.round(target * pace))}
         sub={pace > 0 && pace < 1 ? `${percent(pace)} of target, because ${percent(pace)} of the working days are done` : pace >= 1 ? "Month is over" : "Month hasn't started"}
       />
+      {extra}
     </StatGrid>
   );
 }

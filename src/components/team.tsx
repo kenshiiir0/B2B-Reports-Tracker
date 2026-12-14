@@ -41,9 +41,11 @@ export function RepName({ row }: { row: { name: string; href?: string } }) {
  * Above each team tracker: team total vs target (with the on-pace check), balance to do with the
  * daily amount needed, how many reps are on pace, and the reps ranked by % of target.
  */
-export function TeamSummary({ label, icon, rows, total, pick, target, money, year, month }: {
+export function TeamSummary({ label, icon, rows, total, pick, target, money, year, month, extra }: {
   label: string; icon: IconName; rows: TeamRow[]; total: RepMetrics;
   pick: (m: RepMetrics) => Weekly; target: (m: RepMetrics) => number; money?: boolean; year: number; month: number;
+  /** an extra tile at the end of the row (e.g. People called today) */
+  extra?: ReactNode;
 }) {
   const fmt = money ? peso : num;
   const pace = monthPace(year, month);
@@ -58,7 +60,7 @@ export function TeamSummary({ label, icon, rows, total, pick, target, money, yea
   }).length;
   return (
     <div className="space-y-4">
-      <StatGrid cols={3}>
+      <StatGrid cols={extra ? 4 : 3}>
         <StatTile label={`Team ${label}`} icon={icon} actual={achieved} target={goal} fmt={fmt} pace={pace} accent />
         <StatTile
           label="Balance to do (BTD)" icon="target" value={fmt(btd)}
@@ -68,6 +70,7 @@ export function TeamSummary({ label, icon, rows, total, pick, target, money, yea
           label="Reps on pace" icon="billing" value={<>{onPace}<span className="text-lg font-semibold text-slate-400"> / {withTarget.length}</span></>}
           sub={pace > 0 && pace < 1 ? `On pace = at least ${percent(pace)} of target by today` : "Reps who reached their target"}
         />
+        {extra}
       </StatGrid>
       <RankBars
         title="Ranking by % of target" fmt={fmt} pace={pace}

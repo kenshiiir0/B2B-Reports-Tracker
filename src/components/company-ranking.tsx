@@ -21,6 +21,9 @@ const amount = (value: number) => value ? Math.round(value).toLocaleString("en-P
 function ChannelPivot({ r }: { r: Ranking }) {
   const lastWeek = Math.min(4, Math.ceil(Number(r.asOf.slice(8)) / 7));
   const weeks = (["W1", "W2", "W3", "W4"] as const).slice(0, lastWeek);
+  // only the highest department in Total is highlighted (when it sold something)
+  const totalTop = Math.max(0, ...r.pivot.map((row) => row.total));
+  const LEAD = "bg-green-100 font-bold text-green-800";
 
   return (
     <ReportScroll label="Weekly sales by department" className="rounded-xl border border-line">
@@ -40,7 +43,7 @@ function ChannelPivot({ r }: { r: Ranking }) {
               <tr key={row.channel} className={row.channel === KEEP_CHANNEL ? "bg-brand-soft/70 font-semibold" : undefined}>
                 <td className="font-semibold">{row.channel}</td>
                 {weeks.map((week) => <td key={week} className="num">{amount(row.weeks[week])}</td>)}
-                <td className="num font-semibold">{amount(row.total)}</td>
+                <td className={`num font-semibold ${totalTop > 0 && row.total === totalTop ? LEAD : ""}`} title={totalTop > 0 && row.total === totalTop ? "Highest this month" : undefined}>{amount(row.total)}</td>
                 <td className="num">{Math.round(share * 100)}%</td>
               </tr>
             );
@@ -87,7 +90,13 @@ export function CompanyRanking({ r }: { r: Ranking }) {
           </dl>
 
           <section aria-label="Sales by department">
-            <h3 className="mb-2 text-sm font-bold text-ink">Weekly sales by department (₱)</h3>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-ink">Weekly sales by department (₱)</h3>
+              <p className="inline-flex items-center gap-2 rounded-md bg-green-100 px-3 py-1.5 text-sm font-bold text-green-800 ring-1 ring-green-300">
+                <span className="inline-block size-3.5 rounded-sm bg-green-500" aria-hidden="true" />
+                Green = Highest sales
+              </p>
+            </div>
             <ChannelPivot r={r} />
           </section>
 
