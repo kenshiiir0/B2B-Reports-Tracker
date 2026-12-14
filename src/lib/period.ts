@@ -105,3 +105,16 @@ export function syncWindow() {
   const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
   return { start: monthRange(prev.year, prev.month).start, end: monthRange(year, month).end };
 }
+
+/**
+ * The call list's date filter (?from=YYYY-MM-DD&to=YYYY-MM-DD), kept inside the selected month.
+ * Missing or out-of-month values fall back to the month's first / last day; `filtered` is false then.
+ */
+export function parseDayRange(sp: { from?: string; to?: string }, year: number, month: number) {
+  const { start, end } = monthRange(year, month);
+  const ok = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= start && v <= end ? v : undefined);
+  let from = ok(sp.from) ?? start;
+  let to = ok(sp.to) ?? end;
+  if (from > to) [from, to] = [to, from];
+  return { from, to, filtered: from !== start || to !== end, start, end };
+}

@@ -50,6 +50,8 @@ export function MonthPicker({ value }: { value: string }) {
     const q = new URLSearchParams(params);
     q.set("ym", ym(y, m));
     q.delete("p"); // back to page 1 of any list
+    q.delete("from"); // the call list's date filter belongs to the old month
+    q.delete("to");
     startTransition(() => router.push(`${pathname}?${q}`));
   };
 
