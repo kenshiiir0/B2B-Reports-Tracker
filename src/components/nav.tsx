@@ -40,6 +40,7 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
     { title: "Team reports", links: pick(TEAM_REPORTS) },
     { title: "Hospital Division", links: pick([
       { key: "hospital.view", href: "/hospital", label: "Overview", icon: "home" },
+      { key: "hospital.view", href: "/hospital/telesales", label: "TeleSales Leaderboard", icon: "users" },
       { key: "hospital.view", href: "/hospital/revenue", label: "Revenue", icon: "revenue" },
       { key: "hospital.view", href: "/hospital/tlb", label: "TLB", icon: "tlb" },
       { key: "hospital.view", href: "/hospital/billing", label: "Billing Efficiency", icon: "billing" },

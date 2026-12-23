@@ -136,11 +136,11 @@ export function DivisionRankings({ h, what, fmt, pick, showShare }: {
   );
 }
 
-/** One weekly table per division. */
-export function DivisionWeekly({ h, title, note, what, pick, showShare }: {
-  h: HospitalStats; title: string; note: string; what: string; pick: Pick; showShare?: boolean;
+/** One weekly table per division, or for `only` one of them. */
+export function DivisionWeekly({ h, title, note, what, pick, showShare, only }: {
+  h: HospitalStats; title: string; note: string; what: string; pick: Pick; showShare?: boolean; only?: HospitalGroup;
 }) {
-  return DIVISIONS.map(({ group, first }) => (
+  return DIVISIONS.filter((d) => !only || d.group === only).map(({ group, first }) => (
     <Card key={group}>
       <CardHeader title={`${group} ${title}`} description={note} action={<HighestLegend what={what} />} />
       <WeeklyTable label={`${group} ${title}`} first={first} rows={h.people.filter((p) => p.group === group)}
