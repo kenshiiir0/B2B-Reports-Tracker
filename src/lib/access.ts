@@ -5,7 +5,8 @@ import type { Role } from "@/db/schema";
  * can switch single pages on (grants) or off (denies) per account on Manage Accounts.
  * Super admins always have everything, so no one can lock the last manager out.
  * Pages marked repOnly show the person's own numbers, so they only apply to accounts that count as a sales rep
- * (users.is_rep: every "rep", plus any admin who also sells; they get the rep pages by default too).
+ * (users.is_rep: every B2B "rep", plus any admin who also sells; they get the rep pages by default too).
+ * Hospital rep = role "rep" with is_rep off: not on any B2B tracker, and only the Hospital Division page by default.
  */
 export const PAGES = [
   { key: "admin.overview", label: "Overview (whole team, TST blocks)", group: "Team", href: "/admin" },
@@ -16,6 +17,7 @@ export const PAGES = [
   { key: "team.calls", label: "Team Effective Calls", group: "Team", href: "/team/calls" },
   { key: "admin.invoices", label: "Invoices (all reps)", group: "Records", href: "/admin/invoices" },
   { key: "admin.calls", label: "Call Feed (all reps)", group: "Records", href: "/admin/calls" },
+  { key: "hospital.view", label: "Hospital Division (HOS and TeleSales statistics)", group: "Hospital", href: "/hospital" },
   { key: "targets.view", label: "Targets: view", group: "Setup", href: "/targets" },
   { key: "targets.edit", label: "Targets: change", group: "Setup", href: "/targets" },
   { key: "admin.settings", label: "Settings (Zoho aliases, users, sync history)", group: "Setup", href: "/admin/settings" },
@@ -49,13 +51,17 @@ export const ROLE_DEFAULTS: Record<Role, readonly PageKey[]> = {
 export const ROLE_TONE = { superadmin: "amber", admin: "teal", rep: "slate", hr: "slate" } as const satisfies Record<Role, string>;
 export const ROLE_LABEL: Record<Role, string> = { superadmin: "Super admin", admin: "Admin", rep: "Sales rep", hr: "HR (unused)" };
 
+export const isHospitalRep = (role: Role, isRep: boolean) => role === "rep" && !isRep;
+export const roleLabel = (role: Role, isRep: boolean) => (isHospitalRep(role, isRep) ? "Hospital rep" : ROLE_LABEL[role]);
+
 /** The pages that can be switched on for an account of this role (own-number pages only if it counts as a rep). */
 export const pagesFor = (role: Role, isRep = role === "rep"): PageDef[] =>
   PAGES.filter((p) => isRep || !("repOnly" in p && p.repOnly));
 
 /** Default pages: the role's, plus the rep's own pages for an admin who also sells. */
 export const defaultsFor = (role: Role, isRep = role === "rep"): readonly PageKey[] =>
-  isRep && role !== "rep" ? [...ROLE_DEFAULTS[role], ...ROLE_DEFAULTS.rep] : ROLE_DEFAULTS[role];
+  isHospitalRep(role, isRep) ? ["hospital.view"]
+    : isRep && role !== "rep" ? [...ROLE_DEFAULTS[role], ...ROLE_DEFAULTS.rep] : ROLE_DEFAULTS[role];
 
 /** What an account can open: defaults + grants - denies (super admins: everything). */
 export function effectiveAccess(role: Role, grants: readonly string[] = [], denies: readonly string[] = [], isRep = role === "rep"): Set<PageKey> {

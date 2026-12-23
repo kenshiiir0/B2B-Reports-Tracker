@@ -4,10 +4,11 @@ import { eq } from "drizzle-orm";
 import { resetAccess, saveAccess, setAccountActive, unlockAccount, updateAccount } from "@/app/admin/accounts/actions";
 import { ResetPasswordForm } from "@/components/account-forms";
 import { ConfirmForm } from "@/components/confirm";
-import { Badge, Button, Card, CardHeader, Input, Label, PageTitle, Select } from "@/components/ui";
+import { RoleFields } from "@/components/role-fields";
+import { Badge, Button, Card, CardHeader, Input, Label, PageTitle } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
-import { defaultsFor, effectiveAccess, pagesFor, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { defaultsFor, effectiveAccess, isHospitalRep, pagesFor, roleLabel, ROLE_TONE } from "@/lib/access";
 import { requireSuperadmin } from "@/lib/rbac";
 
 const SAVED: Record<string, string> = {
@@ -52,25 +53,11 @@ export default async function AccountPage({ params, searchParams }: {
             <Input id="workEmail" name="workEmail" type="email" defaultValue={u.workEmail ?? ""} placeholder={u.email} />
             <p className="mt-1 text-xs text-slate-500">Where the app sends them email (e.g. the progress email). Empty = the sign-in email. They can also set it on My profile.</p>
           </div>
-          <div>
-            <Label htmlFor="role">Role</Label>
-            {self ? (
-              <><input type="hidden" name="role" value={u.role} /><p className="py-2"><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge> <span className="text-xs text-slate-500">(your own role can&apos;t be changed)</span></p></>
-            ) : (
-              <Select id="role" name="role" defaultValue={u.role}>
-                <option value="rep">Sales rep</option>
-                <option value="admin">Admin</option>
-                <option value="superadmin">Super admin</option>
-              </Select>
-            )}
-          </div>
-          <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
-            <input type="checkbox" name="isRep" defaultChecked={u.isRep} className="mt-0.5 size-4 accent-teal-700" />
-            <span>
-              <span className="font-medium">Counts as a sales rep</span>
-              <span className="block text-xs text-slate-500">Has their own column on the trackers, TST and export, and their own &quot;My&quot; pages. Always on for the Sales rep role; tick it for an admin who also sells.</span>
-            </span>
-          </label>
+          <RoleFields key={`${u.role}-${u.isRep}`} initial={isHospitalRep(u.role, u.isRep) ? "hospital" : u.role} isRep={u.isRep}
+            hint={'Has their own column on the trackers, TST and export, and their own "My" pages. Always on for B2B sales reps; tick it for an admin who also sells.'}
+            fixedRole={self ? (
+              <><input type="hidden" name="role" value={u.role} /><p className="py-2"><Badge tone={ROLE_TONE[u.role]}>{roleLabel(u.role, u.isRep)}</Badge> <span className="text-xs text-slate-500">(your own role can&apos;t be changed)</span></p></>
+            ) : undefined} />
           <div className="sm:col-span-2">
             <Label htmlFor="zoho">Zoho Sales Person (label only)</Label>
             <Input id="zoho" name="zoho" defaultValue={u.zohoSalespersonName ?? ""} />
@@ -82,7 +69,7 @@ export default async function AccountPage({ params, searchParams }: {
 
       <Card>
         <CardHeader title="Pages this person can open"
-          description={u.role === "superadmin" ? "Super admins can open every page, including Manage Accounts." : `Ticked = can open. Bold = default for ${ROLE_LABEL[u.role]}. Changes apply on their next click; no sign-out needed.`} />
+          description={u.role === "superadmin" ? "Super admins can open every page, including Manage Accounts." : `Ticked = can open. Bold = default for ${roleLabel(u.role, u.isRep)}. Changes apply on their next click; no sign-out needed.`} />
         {u.role === "superadmin" ? (
           <p className="p-5 text-sm text-slate-600">All pages. To limit this person, change their role first.</p>
         ) : (

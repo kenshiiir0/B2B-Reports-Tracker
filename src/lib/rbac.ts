@@ -26,7 +26,7 @@ const loadAccount = unstable_cache(
   { tags: [ACCOUNTS_TAG], revalidate: 300 },
 );
 
-export type CurrentUser = { id: number; role: Role; shortName: string; access: Set<PageKey> };
+export type CurrentUser = { id: number; role: Role; isRep: boolean; shortName: string; access: Set<PageKey> };
 
 /** The signed-in account, or null (for route handlers, which answer 403 instead of redirecting). */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -34,7 +34,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!session?.user) return null;
   const a = await loadAccount(session.user.userId);
   if (!a || !a.isActive) return null;
-  return { id: a.id, role: a.role, shortName: a.shortName, access: effectiveAccess(a.role, a.accessGrants, a.accessDenies, a.isRep) };
+  return { id: a.id, role: a.role, isRep: a.isRep, shortName: a.shortName, access: effectiveAccess(a.role, a.accessGrants, a.accessDenies, a.isRep) };
 });
 
 /** Use in every page / server action. Never trust a user id coming from the client. */

@@ -6,7 +6,7 @@ import { cached } from "@/lib/cache";
 import { Pager, PAGE_SIZE } from "./pager";
 import { Badge, Card, CardHeader, ReportScroll } from "./ui";
 
-const statusTone = (st: string) =>
+export const statusTone = (st: string) =>
   st === "paid" ? "green" : st === "overdue" ? "red" : st === "partially_paid" ? "amber" : "slate";
 
 /** One page of invoices + its line items (cached; see lib/cache.ts). */

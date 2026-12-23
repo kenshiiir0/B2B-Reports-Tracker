@@ -1,10 +1,10 @@
 import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { db, s } from "@/db";
 import {
-  BRAND_ALIASES, CHANNEL_ALIASES, COMPANY_FETCH_LIMIT_WEB, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
+  BRAND_ALIASES, CHANNEL_ALIASES, COMPANY_FETCH_LIMIT_WEB, DROP_STATUSES, EXCLUDED_ITEM_PREFIXES, HOSPITAL_CHANNEL, HOSPITAL_FETCH_LIMIT_WEB, KEEP_CHANNEL, NEW_BRANDS, SALESPERSON_PREFIX,
 } from "./config";
 import { syncWindow, weekBucketForDate } from "./period";
-import { getInvoice, listInvoices, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
+import { getInvoice, listInvoices, ZohoBudgetError, type ZohoInvoiceDetail, type ZohoInvoiceSummary } from "./zoho";
 
 /** Progress for the on-screen bar: overall percent (0–100) and what is happening. */
 export type SyncProgress = (pct: number, label: string) => void;
@@ -19,6 +19,8 @@ export type SyncResult = {
   unmapped: string[];
   /** Company ranking: other-department invoices stored/updated, and those left for the next run. */
   company: { updated: number; pending: number };
+  /** Hospital Division page: invoices stored/updated, and those left for the next run. */
+  hospital: { updated: number; pending: number };
 };
 
 const channelField = () => process.env.ZOHO_CHANNEL_FIELD || "cf_channel";
@@ -203,7 +205,23 @@ export async function syncZohoInvoices(opts: {
       removed = del.length;
     }
 
-    const company = await syncCompanyInvoices({ ...opts, incremental: !!since }, summaries, subTotals, progress);
+    // Before the company ranking, which then reuses the amounts opened here instead of asking Zoho twice.
+    const webRun = opts.mode === "manual" || opts.mode === "auto";
+    const otherLimit = opts.companyLimit ?? (webRun ? COMPANY_FETCH_LIMIT_WEB : Infinity);
+    let hospital = { updated: 0, pending: 0 };
+    try {
+      hospital = await syncHospitalInvoices(
+        { ...opts, incremental: !!since, limit: webRun ? Math.min(otherLimit, HOSPITAL_FETCH_LIMIT_WEB) : otherLimit },
+        summaries, subTotals, progress,
+      );
+    } catch (e) {
+      if (e instanceof ZohoBudgetError) throw e;
+      console.error("Hospital Division sync failed; B2B and the company ranking continue:", e); // never blocks B2B
+    }
+
+    const company = await syncCompanyInvoices(
+      { ...opts, companyLimit: Math.max(0, otherLimit - hospital.updated), incremental: !!since }, summaries, subTotals, progress,
+    );
     progress(98, "Saving…");
 
     const result: SyncResult = {
@@ -215,6 +233,7 @@ export async function syncZohoInvoices(opts: {
       removed,
       unmapped: [...unmapped],
       company,
+      hospital,
     };
     await d.update(s.syncLogs).set({
       status: "success",
@@ -230,6 +249,70 @@ export async function syncZohoInvoices(opts: {
       .where(eq(s.syncLogs.id, log.id));
     throw e;
   }
+}
+
+/**
+ * Hospital Division page: header and line items of every HOSP invoice in [start, end], in their own tables.
+ * Opens only new/changed invoices (or all with `full`), at most `limit`; the next full listing continues.
+ */
+async function syncHospitalInvoices(
+  opts: { start: string; end: string; full?: boolean; incremental: boolean; limit: number },
+  summaries: ZohoInvoiceSummary[],
+  subTotals: Map<string, number>,
+  progress: SyncProgress,
+) {
+  const d = db();
+  const keep = summaries.filter((i) =>
+    !DROP_STATUSES.includes(i.status?.toLowerCase()) && channelOf(i.salesperson_name) === HOSPITAL_CHANNEL);
+  const listedIds = summaries.map((i) => i.invoice_id);
+  const stored = opts.incremental && !listedIds.length ? [] : await d
+    .select({ id: s.hospitalInvoices.invoiceId, lm: s.hospitalInvoices.lastModifiedTime })
+    .from(s.hospitalInvoices)
+    .where(opts.incremental
+      ? inArray(s.hospitalInvoices.invoiceId, listedIds)
+      : and(gte(s.hospitalInvoices.invoiceDate, opts.start), lte(s.hospitalInvoices.invoiceDate, opts.end)));
+
+  // Voided, deleted or moved to another department: remove first, so a part-way stop can't leave them counted.
+  const live = new Set(keep.map((i) => i.invoice_id));
+  const listed = new Set(listedIds);
+  const gone = stored.filter((r) => !live.has(r.id) && (!opts.incremental || listed.has(r.id))).map((r) => r.id);
+  if (gone.length) await d.delete(s.hospitalInvoices).where(inArray(s.hospitalInvoices.invoiceId, gone));
+
+  const known = new Map(stored.map((r) => [r.id, r.lm?.getTime()]));
+  const stale = opts.full ? keep : keep.filter((i) => known.get(i.invoice_id) !== new Date(i.last_modified_time).getTime());
+  const todo = stale.slice(0, opts.limit);
+  let updated = 0;
+  await mapLimit(todo, 4, async (summary) => {
+    const inv = await getInvoice(summary.invoice_id);
+    const header = {
+      invoiceNumber: inv.invoice_number,
+      invoiceDate: inv.date,
+      status: inv.status,
+      customerId: inv.customer_id || null,
+      customerName: inv.customer_name,
+      salesperson: (inv.salesperson_name ?? summary.salesperson_name ?? "").trim(),
+      amount: String(inv.sub_total ?? 0),
+      total: String(inv.total ?? 0),
+      balance: String(inv.balance ?? 0),
+      lastModifiedTime: new Date(summary.last_modified_time),
+    };
+    await d.batch([
+      d.insert(s.hospitalInvoices).values({ invoiceId: inv.invoice_id, ...header })
+        .onConflictDoUpdate({ target: s.hospitalInvoices.invoiceId, set: header }),
+      d.delete(s.hospitalInvoiceItems).where(eq(s.hospitalInvoiceItems.invoiceId, inv.invoice_id)),
+      ...(inv.line_items.length
+        ? [d.insert(s.hospitalInvoiceItems).values(inv.line_items.map((li) => ({
+            invoiceId: inv.invoice_id,
+            itemName: li.name,
+            quantity: String(li.quantity ?? 0),
+            itemTotal: String(li.item_total ?? 0),
+          })))]
+        : []),
+    ]);
+    subTotals.set(inv.invoice_id, Number(inv.sub_total ?? 0));
+    progress(50, `Hospital Division invoices ${++updated} of ${todo.length}`);
+  });
+  return { updated, pending: stale.length - todo.length };
 }
 
 /**

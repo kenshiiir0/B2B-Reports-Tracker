@@ -3,7 +3,7 @@ import { asc } from "drizzle-orm";
 import { NewAccountButton } from "@/components/account-forms";
 import { Badge, Card, CardHeader, PageTitle } from "@/components/ui";
 import { db, s } from "@/db";
-import { defaultsFor, effectiveAccess, pagesFor, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { defaultsFor, effectiveAccess, pagesFor, roleLabel, ROLE_TONE } from "@/lib/access";
 import { requireSuperadmin } from "@/lib/rbac";
 
 export default async function AccountsPage() {
@@ -29,7 +29,7 @@ export default async function AccountsPage() {
                   <tr key={u.id}>
                     <td>{u.shortName} <span className="text-slate-400">({u.fullName})</span>{u.id === me.id && <span className="ml-1 text-xs text-slate-400">· you</span>}</td>
                     <td>{u.email}</td>
-                    <td><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge>{u.isRep && u.role !== "rep" && <span className="ml-1"><Badge tone="slate">+ Sales rep</Badge></span>}</td>
+                    <td><Badge tone={ROLE_TONE[u.role]}>{roleLabel(u.role, u.isRep)}</Badge>{u.isRep && u.role !== "rep" && <span className="ml-1"><Badge tone="slate">+ Sales rep</Badge></span>}</td>
                     <td>
                       {u.role === "superadmin" ? "All" : `${count} of ${pagesFor(u.role, u.isRep).length}`}
                       {custom && <span className="ml-2 text-xs text-amber-700">custom</span>}

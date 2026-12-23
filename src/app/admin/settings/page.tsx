@@ -5,7 +5,7 @@ import { ConfirmForm } from "@/components/confirm";
 import { Badge, Button, Card, CardHeader, Input, PageTitle, ReportScroll, Select } from "@/components/ui";
 import { db, s } from "@/db";
 import { dateTime } from "@/lib/format";
-import { ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { roleLabel, ROLE_TONE } from "@/lib/access";
 import { requirePage } from "@/lib/rbac";
 
 export default async function SettingsPage() {
@@ -76,7 +76,7 @@ export default async function SettingsPage() {
               <tr key={u.id}>
                 <td>{u.shortName} <span className="text-slate-400">({u.fullName})</span></td>
                 <td>{u.email}</td>
-                <td><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></td>
+                <td><Badge tone={ROLE_TONE[u.role]}>{roleLabel(u.role, u.isRep)}</Badge></td>
                 <td>{u.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">inactive</Badge>}</td>
                 <td className="text-right">
                   {u.id !== me.id && (u.role !== "superadmin" || me.role === "superadmin") && (

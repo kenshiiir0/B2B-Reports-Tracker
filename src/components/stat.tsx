@@ -110,3 +110,37 @@ export function RankBars({ title, rows, fmt, pace }: {
     </Card>
   );
 }
+
+/** The same ranking for people without a target: highest number first, bars relative to the highest. `share` only for numbers that add up (sales). */
+export function ValueRankBars({ title, description, rows, fmt, share }: {
+  title: string; description?: string; rows: { name: string; value: number }[]; fmt: (n: number) => string; share?: boolean;
+}) {
+  const ranked = [...rows].sort((a, b) => b.value - a.value);
+  const top = Math.max(0, ranked[0]?.value ?? 0);
+  const total = ranked.reduce((n, r) => n + r.value, 0);
+  return (
+    <Card className="min-w-0">
+      <div className="border-b border-slate-100 px-5 py-4">
+        <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
+        {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+      </div>
+      {!ranked.length && <p className="px-5 py-4 text-sm text-slate-600">No sales this month yet.</p>}
+      <ol className="divide-y divide-slate-100">
+        {ranked.map((r, i) => {
+          const first = top > 0 && r.value === top;
+          return (
+            <li key={r.name} className="grid grid-cols-[1.25rem_minmax(5rem,1fr)_minmax(2rem,1fr)_auto] items-center gap-2 px-4 py-2.5 text-sm sm:grid-cols-[1.5rem_10rem_1fr_7rem_4rem] sm:gap-3 sm:px-5">
+              <span className="text-xs font-semibold text-slate-500">{i + 1}</span>
+              <span className="truncate font-medium text-slate-800" title={r.name}>{r.name}</span>
+              <span className="h-2 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                <span className={cx("block h-full rounded-full", first ? "bg-green-600" : "bg-brand")} style={{ width: `${top > 0 ? Math.max(0, (r.value / top) * 100) : 0}%` }} />
+              </span>
+              <span className={cx("text-right font-semibold tabular-nums", first ? "text-green-800" : "text-slate-800")}>{fmt(r.value)}</span>
+              <span className="hidden text-right text-xs text-slate-500 tabular-nums sm:block">{share && total > 0 ? percent(r.value / total) : ""}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
+  );
+}

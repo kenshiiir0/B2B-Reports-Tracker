@@ -20,11 +20,18 @@ const details = z.object({
   fullName: z.string().trim().min(1, "Full name is required"),
   shortName: z.string().trim().min(1, "Short name is required"),
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
-  role: z.enum(ROLES),
+  /** "hospital" = Hospital rep: stored as role "rep" with is_rep off (see roleFields). */
+  role: z.enum([...ROLES, "hospital"]),
   /** Optional: where the app emails this person; empty = the sign-in email. */
   workEmail: z.string().trim().toLowerCase().email("Enter a valid work email").or(z.literal("")).optional()
     .transform((v) => v || null),
 });
+
+/** The role picker's choice as stored: B2B sales reps always count as reps, hospital reps never, admins by the tick box. */
+function roleFields(choice: Role | "hospital", formData: FormData): { role: Role; isRep: boolean } {
+  if (choice === "hospital") return { role: "rep", isRep: false };
+  return { role: choice, isRep: choice === "rep" || formData.get("isRep") === "on" };
+}
 
 export type CreateState = { error?: string; created?: { id: number; email: string; password: string } };
 export type ResetState = { error?: string; password?: string };
@@ -48,10 +55,10 @@ export async function createAccount(_prev: CreateState, formData: FormData): Pro
   const password = tempPassword();
   try {
     const [u] = await db().insert(s.users).values({
-      ...parsed.data, isRep: parsed.data.role === "rep" || formData.get("isRep") === "on", zohoSalespersonName: zoho,
+      ...parsed.data, ...roleFields(parsed.data.role, formData), zohoSalespersonName: zoho,
       passwordHash: await bcrypt.hash(password, 12), mustChangePassword: true,
     }).returning({ id: s.users.id });
-    if (zoho) {
+    if (zoho && parsed.data.role !== "hospital") { // aliases only map B2B invoices
       await db().insert(s.userAliases).values({ zohoName: zoho, userId: u.id })
         .onConflictDoUpdate({ target: s.userAliases.zohoName, set: { userId: u.id } });
       await reassignByAlias(zoho, u.id);
@@ -79,11 +86,11 @@ export async function updateAccount(formData: FormData) {
   const parsed = details.safeParse(Object.fromEntries(formData));
   if (!parsed.success) back(`error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Check the fields")}`);
   const data = parsed.data!;
-  if (self && data.role !== u.role) back("error=" + encodeURIComponent("You can't change your own role."));
+  const access = roleFields(data.role, formData);
+  if (self && access.role !== u.role) back("error=" + encodeURIComponent("You can't change your own role."));
   const zoho = String(formData.get("zoho") ?? "").trim() || null;
   try {
-    const isRep = data.role === "rep" || formData.get("isRep") === "on";
-    await db().update(s.users).set({ ...data, isRep, zohoSalespersonName: zoho }).where(eq(s.users.id, u.id));
+    await db().update(s.users).set({ ...data, ...access, zohoSalespersonName: zoho }).where(eq(s.users.id, u.id));
   } catch (e) {
     if (isUniqueViolation(e)) back("error=" + encodeURIComponent("Another account already uses this email."));
     throw e;

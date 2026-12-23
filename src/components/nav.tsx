@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
 import { Icon, WorkspaceNavigation, type NavLink, type NavSection } from "@/components/navigation-links";
-import { ROLE_LABEL, type PageKey } from "@/lib/access";
+import { roleLabel, type PageKey } from "@/lib/access";
 import { getCurrentUser } from "@/lib/rbac";
 
 // Each person only gets links to pages they are allowed to open (lib/access.ts; checked again on every page).
@@ -38,6 +38,13 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
       ...MY_TRACKERS,
     ] : MY_TRACKERS) },
     { title: "Team reports", links: pick(TEAM_REPORTS) },
+    { title: "Hospital Division", links: pick([
+      { key: "hospital.view", href: "/hospital", label: "Overview", icon: "home" },
+      { key: "hospital.view", href: "/hospital/revenue", label: "Revenue", icon: "revenue" },
+      { key: "hospital.view", href: "/hospital/tlb", label: "TLB", icon: "tlb" },
+      { key: "hospital.view", href: "/hospital/billing", label: "Billing Efficiency", icon: "billing" },
+      { key: "hospital.view", href: "/hospital/invoices", label: "Invoices", icon: "invoice" },
+    ]) },
     { title: "Admin", links: [
       ...pick([
         { key: "admin.settings", href: "/admin/settings", label: "Settings", icon: "settings" },
@@ -54,7 +61,7 @@ function sectionsFor(access: Set<PageKey>, superadmin: boolean): NavSection[] {
 export async function Nav() {
   const user = await getCurrentUser();
   if (!user) return null;
-  const { role, shortName, access } = user;
+  const { role, isRep, shortName, access } = user;
   const initials = shortName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
@@ -66,7 +73,7 @@ export async function Nav() {
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand-soft text-xs font-bold text-brand-hover">{initials}</span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-ink">{shortName}</span>
-              <span className="block truncate text-xs text-slate-600">{ROLE_LABEL[role]}</span>
+              <span className="block truncate text-xs text-slate-600">{roleLabel(role, isRep)}</span>
             </span>
           </Link>
           <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>

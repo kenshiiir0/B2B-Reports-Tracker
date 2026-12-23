@@ -9,7 +9,7 @@ import { db, s } from "@/db";
 import { ConfirmForm } from "@/components/confirm";
 import { PasswordInput } from "@/components/password-input";
 import { Badge, Button, Card, CardHeader, Input, Label, PageTitle } from "@/components/ui";
-import { PAGES, ROLE_LABEL, ROLE_TONE } from "@/lib/access";
+import { PAGES, roleLabel, ROLE_TONE } from "@/lib/access";
 import { dateTime } from "@/lib/format";
 import { requireUser } from "@/lib/rbac";
 
@@ -88,7 +88,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-slate-800 text-lg font-semibold text-white">{initials}</span>
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold text-slate-900">{u.fullName}</p>
-            <p className="text-sm text-slate-500"><Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role]}</Badge></p>
+            <p className="text-sm text-slate-500"><Badge tone={ROLE_TONE[u.role]}>{roleLabel(u.role, u.isRep)}</Badge></p>
           </div>
         </div>
         <dl className="divide-y divide-slate-100 px-5 text-sm">

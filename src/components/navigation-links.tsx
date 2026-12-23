@@ -73,7 +73,7 @@ export function WorkspaceNavigation({ sections, account }: {
   const matchingPath = pathname.startsWith("/admin/reps/") ? "/admin/team" : pathname;
   const activeHref = sections.flatMap((section) => section.links)
     .filter(({ href }) => matchingPath === href || (
-      href !== "/admin" && href !== "/me" && matchingPath.startsWith(href + "/")
+      href !== "/admin" && href !== "/me" && href !== "/hospital" && matchingPath.startsWith(href + "/")
     ))
     .sort((first, second) => second.href.length - first.href.length)[0]?.href;
   const renderLinks = (links: NavLink[], mobile: boolean) => (

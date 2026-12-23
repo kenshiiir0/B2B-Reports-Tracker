@@ -3,7 +3,8 @@
 import { useActionState, useRef, useState } from "react";
 import { createAccount, resetAccountPassword, type CreateState, type ResetState } from "@/app/admin/accounts/actions";
 import { ConfirmForm } from "@/components/confirm";
-import { Button, Input, Label, Select } from "@/components/ui";
+import { RoleFields } from "@/components/role-fields";
+import { Button, Input, Label } from "@/components/ui";
 
 /** Shown once: the temporary password is not stored anywhere readable. */
 function OneTimePassword({ email, password }: { email?: string; password: string }) {
@@ -63,21 +64,7 @@ function CreateAccountForm({ onClose }: { onClose: () => void }) {
         <div><Label htmlFor="shortName">Short name (shown on trackers)</Label><Input id="shortName" name="shortName" required /></div>
         <div><Label htmlFor="email">Email (sign-in)</Label><Input id="email" name="email" type="email" required /></div>
         <div><Label htmlFor="workEmail">Work email (optional)</Label><Input id="workEmail" name="workEmail" type="email" placeholder="Empty = the sign-in email" /></div>
-        <div>
-          <Label htmlFor="role">Role</Label>
-          <Select id="role" name="role" defaultValue="rep">
-            <option value="rep">Sales rep</option>
-            <option value="admin">Admin</option>
-            <option value="superadmin">Super admin</option>
-          </Select>
-        </div>
-        <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
-          <input type="checkbox" name="isRep" className="mt-0.5 size-4 accent-teal-700" />
-          <span>
-            <span className="font-medium">Counts as a sales rep</span>
-            <span className="block text-xs text-slate-500">For an admin who also sells. Sales rep accounts always count.</span>
-          </span>
-        </label>
+        <RoleFields initial="rep" hint="For an admin who also sells. B2B sales reps always count." />
         <div className="sm:col-span-2">
           <Label htmlFor="zoho">Zoho Sales Person (reps, optional)</Label>
           <Input id="zoho" name="zoho" placeholder="e.g. B2B | NEW REP" />

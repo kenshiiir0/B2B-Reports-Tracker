@@ -120,6 +120,32 @@ export const companyInvoices = pgTable("company_invoices", {
   lastModifiedTime: timestamp("last_modified_time", { withTimezone: true }),
 }, (t) => [index("company_invoices_date_idx").on(t.invoiceDate)]);
 
+/**
+ * Hospital Division (salesperson prefixes HOS and TeleSales = "HOSP" in the company ranking), with customer and
+ * products, for the Hospital Division page. Kept apart from `invoices`, so no B2B number can change.
+ */
+export const hospitalInvoices = pgTable("hospital_invoices", {
+  invoiceId: text("invoice_id").primaryKey(), // Zoho invoice_id
+  invoiceNumber: text("invoice_number").notNull(),
+  invoiceDate: date("invoice_date").notNull(),
+  status: text("status").notNull(),
+  customerId: text("customer_id"),
+  customerName: text("customer_name").notNull(),
+  salesperson: text("salesperson").notNull(), // as in Zoho, e.g. "HOS | LAGUNA"
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull().default("0"), // Zoho sub_total, net of VAT
+  total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"), // with VAT
+  balance: numeric("balance", { precision: 14, scale: 2 }).notNull().default("0"), // unpaid, with VAT
+  lastModifiedTime: timestamp("last_modified_time", { withTimezone: true }),
+}, (t) => [index("hospital_invoices_date_idx").on(t.invoiceDate)]);
+
+export const hospitalInvoiceItems = pgTable("hospital_invoice_items", {
+  id: serial("id").primaryKey(),
+  invoiceId: text("invoice_id").notNull().references(() => hospitalInvoices.invoiceId, { onDelete: "cascade" }),
+  itemName: text("item_name").notNull(),
+  quantity: numeric("quantity", { precision: 14, scale: 2 }).notNull().default("0"),
+  itemTotal: numeric("item_total", { precision: 14, scale: 2 }).notNull().default("0"),
+}, (t) => [index("hospital_items_invoice_idx").on(t.invoiceId)]);
+
 // ---------- call logger ----------
 // Only effective calls are logged and the form has no outcome picker (since 2026-12-09).
 // Older rows keep their stored outcome (e.g. "Logged via Google Form").
